@@ -1,41 +1,41 @@
-# NoSQL-Project
+# Data Model Design Report and Project Intermediate Revision
 
-**Nombre del Proyecto:** DocuMind Drive (SmartDrive AI)  
-**Asignatura:** Bases de Datos NoSQL — Segunda Entrega (Intermediate Revision)  
-**Plataforma:** Sistema de Gestión Documental Inteligente e Interacción Conversacional  
-**Integrantes del Equipo:** [Nombres y Apellidos de los Miembros del Equipo]  
-**Fecha:** Noviembre 2026  
+**Project Name:** DocuMind Drive (SmartDrive AI)  
+**Course:** NoSQL Databases — Second Deliverable (Intermediate Revision)  
+**Platform:** Intelligent Document Management and Conversational Interaction System  
+**Team Members:** Jacqueline Cruz Solís. Alía Mishell García Pérez.
+**Date:** November 2026  
 
 ---
 
-## 1. Resumen Ejecutivo y Confirmación de Requerimientos Funcionales
+## 1. Executive Summary and Functional Requirements Confirmation
 
-El proyecto **DocuMind Drive** consiste en una plataforma integral de gestión documental y asistente virtual inteligente construida sobre una arquitectura políglota de bases de datos NoSQL. Para dar respuesta a las demandas de escalabilidad, rendimiento y especialización de datos, el sistema integra cuatro motores NoSQL complementarios: **MongoDB** (almacenamiento de documentos y metadatos), **Dgraph** (modelado de grafos de conocimiento basados en etiquetas), **Cassandra** (registro de series temporales e historial de alta velocidad) y **ChromaDB** (búsqueda vectorial para generación aumentada por recuperación o RAG).
+The **DocuMind Drive** project consists of a comprehensive document management platform and intelligent virtual assistant built on a polyglot NoSQL database architecture. To address scalability, performance, and data specialization demands, the system integrates four complementary NoSQL engines: **MongoDB** (document and metadata storage), **Dgraph** (tag-based knowledge graph modeling), **Cassandra** (high-speed time-series and activity logging), and **ChromaDB** (vector search for retrieval-augmented generation or RAG).
 
-### Matriz de Cumplimiento de Requerimientos Funcionales
+### Functional Requirements Compliance Matrix
 
-A continuación se presenta la matriz sintética que confirma el soporte de los **35 requerimientos funcionales** establecidos para la entrega del sistema, categorizados según el módulo de la aplicación y el motor NoSQL responsable:
+The following synthetic matrix confirms support for all **35 functional requirements** established for the system deliverable, categorized by application module and responsible NoSQL engine:
 
-| ID Requerimiento | Módulo del Sistema | Descripción Funcional | Base de Datos NoSQL Principal |
+| Requirement ID | System Module | Functional Description | Primary NoSQL Database |
 | :--- | :--- | :--- | :--- |
-| **RF-01 a RF-05** | Gestión de Usuarios | Registro, autenticación, gestión de perfiles, configuración de preferencias y roles de acceso. | **MongoDB** |
-| **RF-06 a RF-12** | Gestión Documental | Carga de archivos (PDF/notas), almacenamiento de metadatos, control de versiones, actualización de metadatos, borrado lógico, categorización y asignación de etiquetas (*tags*). | **MongoDB** |
-| **RF-13 a RF-17** | Estadísticas y Analítica | Cálculo de espacio utilizado por usuario, distribución por tipo de archivo, resumen de etiquetas más frecuentes y consumo de almacenamiento. | **MongoDB (Aggregation Pipelines)** |
-| **RF-18 a RF-22** | Relaciones y Grafo | Creación de nodos de documentos, vinculación automática por etiquetas (*tags*) compartidas, recomendación de documentos relacionados, navegación en profundidad del grafo y búsqueda de autores. | **Dgraph** |
-| **RF-23 a RF-27** | Registro y Auditoría | Registro cronológico de aperturas de documentos, descargas, logins, búsquedas ejecutadas y consultas al asistente virtual sin impacto transaccional. | **Cassandra** |
-| **RF-28 a RF-31** | Búsqueda Semántica y RAG | Segmentación de texto (*chunking*), generación de *embeddings*, indexación vectorial y búsqueda por similitud de coseno para consultas en lenguaje natural. | **ChromaDB** |
-| **RF-32 a RF-35** | Integración del Asistente | Generación de respuestas contextuales del chatbot (RAG), registro de interacciones en log temporal, filtrado por documento y navegación híbrida (Vector + Grafo). | **ChromaDB + Cassandra + Dgraph** |
+| **FR-01 to FR-05** | User Management | User registration, authentication, profile management, preference configuration, and access roles. | **MongoDB** |
+| **FR-06 to FR-12** | Document Management | File uploading (PDF/notes), metadata storage, version control, metadata updates, soft deletion, categorization, and tag assignment. | **MongoDB** |
+| **FR-13 to FR-17** | Statistics & Analytics | Calculation of storage space used per user, distribution by file type, most frequent tag summaries, and storage consumption. | **MongoDB (Aggregation Pipelines)** |
+| **FR-18 to FR-22** | Relationships & Graph | Creation of document nodes, automatic linking by shared tags, recommendation of related documents, deep graph navigation, and author lookup. | **Dgraph** |
+| **FR-23 to FR-27** | Logging & Auditing | Chronological logging of document opens, downloads, logins, search executions, and virtual assistant queries with zero transactional overhead. | **Cassandra** |
+| **FR-28 to FR-31** | Semantic Search & RAG | Text chunking, embedding generation, vector indexing, and cosine similarity search for natural language queries. | **ChromaDB** |
+| **FR-32 to FR-35** | Assistant Integration | Contextual chatbot response generation (RAG), time-log interaction recording, document-based filtering, and hybrid navigation (Vector + Graph). | **ChromaDB + Cassandra + Dgraph** |
 
 ---
 
-## 2. Modelo de Datos en MongoDB (Almacén de Documentos)
+## 2. MongoDB Data Model (Document Store)
 
-**MongoDB** actúa como la base de datos operacional principal para el manejo de entidades semiestructuradas del sistema, almacenando tanto los perfiles de usuario como la metadatos detallada de los archivos digitales subidos.
+**MongoDB** acts as the primary operational database for managing semi-structured entities within the system, storing both user profiles and detailed metadata for uploaded digital files.
 
-### 2.1 Esquema de Colecciones y Estructura JSON
+### 2.1 Collection Schemas & JSON Structure
 
-#### Colección: `users`
-Almacena la información de cuenta, credenciales encriptadas y preferencias del sistema para cada usuario registrado.
+#### Collection: `users`
+Stores account information, encrypted credentials, and system preferences for each registered user.
 
 ```json
 {
@@ -57,8 +57,8 @@ Almacena la información de cuenta, credenciales encriptadas y preferencias del 
 }
 ```
 
-#### Colección: `documents`
-Almacena los metadatos completos de cada archivo subido al sistema, incluyendo sus atributos técnicos, propietario y la lista de etiquetas (*tags*) asignadas por el usuario.
+#### Collection: `documents`
+Stores complete metadata for each file uploaded to the system, including technical attributes, owner information, and user-assigned tags.
 
 ```json
 {
@@ -78,30 +78,30 @@ Almacena los metadatos completos de cada archivo subido al sistema, incluyendo s
 }
 ```
 
-### 2.2 Estrategia de Índices en MongoDB
+### 2.2 Indexing Strategy in MongoDB
 
-Para garantizar tiempos de respuesta en milisegundos en operaciones de lectura y filtrado, se definen los siguientes índices estratégicos:
+To ensure sub-millisecond response times for read and filtering operations, the following strategic indexes are defined:
 
-1. **Índice Compuesto Único (`owner_id` + `document_id`):**
-   * **Definición:** `db.documents.createIndex({ owner_id: 1, document_id: 1 }, { unique: true })`
-   * **Justificación:** Optimiza las búsquedas directas de un documento específico pertenecientes a un usuario determinado, previniendo duplicaciones de identificadores.
+1. **Unique Compound Index (`owner_id` + `document_id`):**
+   * **Definition:** `db.documents.createIndex({ owner_id: 1, document_id: 1 }, { unique: true })`
+   * **Justification:** Optimizes direct lookups for a specific document belonging to a given user while preventing identifier duplication.
 
-2. **Índice Compuesto de Consulta (`owner_id` + `is_deleted` + `created_at`):**
-   * **Definición:** `db.documents.createIndex({ owner_id: 1, is_deleted: 1, created_at: -1 })`
-   * **Justificación:** Soporta el listado principal del "Drive" del usuario, permitiendo filtrar archivos activos y ordenarlos cronológicamente sin requerir un *in-memory sort*.
+2. **Query Compound Index (`owner_id` + `is_deleted` + `created_at`):**
+   * **Definition:** `db.documents.createIndex({ owner_id: 1, is_deleted: 1, created_at: -1 })`
+   * **Justification:** Powers the main user "Drive" file list, filtering active files and sorting them chronologically without requiring an in-memory sort.
 
-3. **Índice Multikey en Arreglo de Etiquetas (`tags`):**
-   * **Definición:** `db.documents.createIndex({ tags: 1 })`
-   * **Justificación:** Indexa individualmente cada elemento dentro del arreglo `tags`, acelerando las búsquedas y filtrados de documentos por categorías asignadas.
+3. **Multikey Index on Tags Array (`tags`):**
+   * **Definition:** `db.documents.createIndex({ tags: 1 })`
+   * **Justification:** Individually indexes each element within the `tags` array, accelerating document searches and filtering by assigned categories.
 
-4. **Índice Textual (`title` + `summary`):**
-   * **Definición:** `db.documents.createIndex({ title: "text", summary: "text" }, { default_language: "spanish" })`
-   * **Justificación:** Habilita búsquedas por palabras clave sobre los títulos y resúmenes de los documentos dentro de la interfaz del usuario.
+4. **Text Index (`title` + `summary`):**
+   * **Definition:** `db.documents.createIndex({ title: "text", summary: "text" }, { default_language: "spanish" })`
+   * **Justification:** Enables keyword-based searches across document titles and summaries within the user interface.
 
-### 2.3 Pipelines de Agregación (Aggregation Pipelines)
+### 2.3 Aggregation Pipelines
 
-#### Pipeline 1: Análisis de Espacio de Almacenamiento Utilizado por Tipo de Archivo
-Este pipeline calcula el total de bytes consumidos por un usuario agrupados por el tipo MIME de sus archivos, filtrando documentos que no hayan sido eliminados.
+#### Pipeline 1: Storage Space Analysis by File Type
+Calculates total bytes consumed by a user grouped by MIME type, excluding soft-deleted documents.
 
 ```javascript
 db.documents.aggregate([
@@ -135,8 +135,8 @@ db.documents.aggregate([
 ])
 ```
 
-#### Pipeline 2: Top de Etiquetas (*Tags*) Más Utilizadas por Usuario
-Este pipeline descompone el arreglo de etiquetas mediante `$unwind`, agrupa por nombre de etiqueta y determina las categorías más populares dentro de la biblioteca personal del usuario.
+#### Pipeline 2: Top Most Used Tags per User
+Deconstructs the tag array using `$unwind`, groups by tag name, and identifies the top categories within the user's personal library.
 
 ```javascript
 db.documents.aggregate([
@@ -173,13 +173,13 @@ db.documents.aggregate([
 
 ---
 
-## 3. Modelo de Datos en Dgraph (Grafo de Conocimiento Basado en Etiquetas)
+## 3. Dgraph Data Model (Tag-Based Knowledge Graph)
 
-**Dgraph** modela la red de conocimiento de **DocuMind Drive**. Siguiendo la recomendación de diseño para acotar la complejidad y garantizar la viabilidad del proyecto, el grafo se construye explícitamente a partir de las **etiquetas (*tags*) asignadas por el usuario** a los documentos, evitando dependencias costosas de NLP.
+**Dgraph** models the knowledge network of **DocuMind Drive**. Following design guidelines to manage complexity and ensure project feasibility, the graph is constructed explicitly from **user-assigned document tags**, avoiding costly NLP processing overhead.
 
-### 3.1 Nodos, Predicados y Relaciones
+### 3.1 Nodes, Predicates & Relationships
 
-El esquema de Dgraph se compone de tres tipos de nodos principales: `User`, `Document` y `Tag`.
+The Dgraph schema comprises three main node types: `User`, `Document`, and `Tag`.
 
 ```graphql
 type User {
@@ -214,16 +214,16 @@ has_tag: [uid] @reverse .
 created_by: uid @reverse .
 ```
 
-### 3.2 Estrategia de Índices en Dgraph
+### 3.2 Dgraph Indexing Strategy
 
-* **`@index(exact)` en `user_id` y `document_id`:** Permite identificar y vincular de forma precisa las entidades mediante sus claves primarias.
-* **`@index(hash)` en `tag_name`:** Optimiza las búsquedas de coincidencias exactas en cadenas de texto cortas como las etiquetas (e.g., `"IA"`, `"Deep Learning"`).
-* **`@reverse` en relaciones (`owns`, `has_tag`, `created_by`):** Habilita la navegación bidireccional en el grafo sin necesidad de duplicar bordes explícitos. Por ejemplo, permite ir de un `Tag` a todos los `Document` asociados de forma transparente.
+* **`@index(exact)` on `user_id` and `document_id`:** Enables precise identification and linking of entities via primary keys.
+* **`@index(hash)` on `tag_name`:** Optimizes exact string matching for short tag strings (e.g., `"IA"`, `"Deep Learning"`).
+* **`@reverse` on relationships (`owns`, `has_tag`, `created_by`):** Enables bidirectional graph traversal without duplicating explicit edges. For instance, it allows navigating seamlessly from a `Tag` to all associated `Document` nodes.
 
-### 3.3 Consultas en DQL (Dgraph Query Language) para Recorrido de Relaciones
+### 3.3 DQL Queries for Relationship Traversal
 
-#### Consulta: Descubrimiento de Documentos Relacionados por Etiquetas Compartidas
-Dadas las etiquetas de un documento consultado, la siguiente consulta atraviesa el grafo (`Document -> Tag -> Document`) para encontrar otros archivos que compartan al menos una etiqueta en común:
+#### Query: Discovering Related Documents via Shared Tags
+Given the tags of a target document, the following query traverses the graph (`Document -> Tag -> Document`) to find other files sharing at least one common tag:
 
 ```dql
 query getRelatedDocuments($doc_id: string) {
@@ -250,14 +250,14 @@ query getRelatedDocuments($doc_id: string) {
 
 ---
 
-## 4. Modelo de Datos en Cassandra (Almacén de Series Temporales y Logs de Actividad)
+## 4. Cassandra Data Model (Time-Series Activity Log Store)
 
-**Cassandra** se encarga del registro masivo de eventos e interacciones del usuario (*Time-Series Activity Logging*). Al aislar estas operaciones de alto volumen de escritura en Cassandra, se evita sobrecargar el almacén relacional/documental transaccional de MongoDB.
+**Cassandra** handles high-volume user event logging (*Time-Series Activity Logging*). Isolating write-heavy operations within Cassandra prevents load degradation on MongoDB's operational document store.
 
-### 4.1 Definición de Tablas CQL y Claves Primarias
+### 4.1 CQL Table Definitions & Primary Keys
 
-#### Tabla 1: `user_activity_log`
-Registra cada acción ejecutada por el usuario en la plataforma (subida de archivos, descargas, aperturas, eliminación).
+#### Table 1: `user_activity_log`
+Logs every user action executed across the platform (file uploads, downloads, opens, deletions).
 
 ```sql
 CREATE TABLE documind_ks.user_activity_log (
@@ -273,11 +273,11 @@ CREATE TABLE documind_ks.user_activity_log (
 ) WITH CLUSTERING ORDER BY (timestamp DESC, activity_id DESC);
 ```
 
-* **Partition Key `(user_id, activity_date)`:** Distribuye los registros entre los nodos del cluster combinando el identificador del usuario con la fecha. Esto evita particiones gigantescas a lo largo del tiempo y permite lecturas muy eficientes orientadas a días específicos.
-* **Clustering Key `(timestamp DESC, activity_id DESC)`:** Ordena cronológicamente los eventos dentro de cada partición de forma descendente, permitiendo obtener de inmediato la actividad reciente del usuario.
+* **Partition Key `(user_id, activity_date)`:** Distributes log records across cluster nodes by combining user ID and date. This prevents unbounded partition growth over time and enables highly efficient day-specific reads.
+* **Clustering Key `(timestamp DESC, activity_id DESC)`:** Sorts events chronologically within each partition in descending order, instantly exposing recent user activity.
 
-#### Tabla 2: `assistant_query_log`
-Registra la interacción conversacional entre el usuario y el asistente inteligente (preguntas realizadas y métricas de latencia de respuesta).
+#### Table 2: `assistant_query_log`
+Logs conversational interactions between the user and the virtual assistant (prompts asked and response latency metrics).
 
 ```sql
 CREATE TABLE documind_ks.assistant_query_log (
@@ -293,20 +293,20 @@ CREATE TABLE documind_ks.assistant_query_log (
 ) WITH CLUSTERING ORDER BY (query_timestamp DESC, query_id DESC);
 ```
 
-* **Partition Key `(user_id, query_date)`:** Agrupa las consultas de un usuario por día para facilitar la auditoría y análisis de uso diario.
-* **Clustering Key `(query_timestamp DESC, query_id DESC)`:** Garantiza la ordenación secuencial de la conversación.
+* **Partition Key `(user_id, query_date)`:** Groups user queries by day to simplify daily usage auditing and analytics.
+* **Clustering Key `(query_timestamp DESC, query_id DESC)`:** Guarantees sequential conversation ordering.
 
-### 4.2 Modelo Orientado a Consultas (*Query-Driven Design*)
+### 4.2 Query-Driven Design Model
 
-Las consultas CQL soportadas de forma directa y óptima incluyen:
+Directly and optimally supported CQL queries include:
 
 ```sql
--- Obtener los últimos 20 eventos de actividad de un usuario en una fecha específica
+-- Get the last 20 activity events for a user on a specific date
 SELECT * FROM documind_ks.user_activity_log 
 WHERE user_id = 'usr_109283' AND activity_date = '2026-11-03' 
 LIMIT 20;
 
--- Consultar el historial de preguntas del chatbot de un usuario en un día determinado
+-- Retrieve chatbot query history for a user on a given day
 SELECT prompt_text, query_timestamp, execution_time_ms 
 FROM documind_ks.assistant_query_log 
 WHERE user_id = 'usr_109283' AND query_date = '2026-11-03';
@@ -314,19 +314,19 @@ WHERE user_id = 'usr_109283' AND query_date = '2026-11-03';
 
 ---
 
-## 5. Modelo de Datos en ChromaDB (Base de Datos Vectorial y RAG)
+## 5. ChromaDB Data Model (Vector Database & RAG)
 
-**ChromaDB** actúa como el motor vectorial encargado del procesamiento semántico y la alimentación del Asistente Conversacional Inteligente mediante **Generación Aumentada por Recuperación (RAG)**.
+**ChromaDB** acts as the vector engine responsible for semantic processing and powering the Intelligent Conversational Assistant via **Retrieval-Augmented Generation (RAG)**.
 
-### 5.1 Colección de Vectores y Atributos de Metadatos
+### 5.1 Vector Collection & Metadata Attributes
 
-En ChromaDB se define la colección `document_embeddings`. Cada elemento indexado representa un fragmento de texto (*chunk*) extraído de un archivo cargado.
+In ChromaDB, the `document_embeddings` collection is defined. Each indexed item represents a text chunk extracted from an uploaded document.
 
-* **Estructura del Registro Vectorial:**
+* **Vector Record Structure:**
   * **ID:** `doc_883920_chunk_004`
-  * **Vector Embedding:** `[0.023, -0.114, 0.882, ..., 0.005]` (Vector de dimensión 1536).
-  * **Document Text (Payload):** Fragmento de texto crudo correspondiente a la sección extraída del PDF.
-  * **Metadatos:**
+  * **Vector Embedding:** `[0.023, -0.114, 0.882, ..., 0.005]` (1536-dimensional vector).
+  * **Document Text (Payload):** Raw text excerpt extracted from the target PDF section.
+  * **Metadata:**
     ```json
     {
       "document_id": "doc_883920",
@@ -337,62 +337,62 @@ En ChromaDB se define la colección `document_embeddings`. Cada elemento indexad
     }
     ```
 
-### 5.2 Estrategia de Segmentación (*Chunking*) y Modelo de Embeddings
+### 5.2 Text Chunking Strategy & Embeddings Model
 
-1. **Estrategia de Segmentación (*Text Chunking*):**
-   * **Tamaño de Chunk:** 512 tokens por fragmento.
-   * **Solapamiento (*Overlap*):** 50 tokens entre fragmentos consecutivos para mantener la continuidad contextual de las oraciones en los bordes de cada bloque.
+1. **Text Chunking Strategy:**
+   * **Chunk Size:** 512 tokens per fragment.
+   * **Overlap:** 50 tokens between consecutive fragments to preserve contextual continuity across chunk boundaries.
 
-2. **Modelo de Embeddings:**
-   * **Modelo Recomendado:** `text-embedding-3-small` (OpenAI) o `all-MiniLM-L6-v2` (Sentence-Transformers local).
-   * **Métrica de Distancia / Similitud:** **Similitud Coseno** (*Cosine Similarity*), optimizada mediante algoritmos de grafos HNSW (*Hierarchical Navigable Small World*) para búsquedas de vecinos más cercanos (*ANN*).
+2. **Embeddings Model:**
+   * **Recommended Model:** `text-embedding-3-small` (OpenAI) or `all-MiniLM-L6-v2` (local Sentence-Transformers).
+   * **Distance / Similarity Metric:** **Cosine Similarity**, optimized via HNSW (*Hierarchical Navigable Small World*) graph indexing for Approximate Nearest Neighbor (*ANN*) search.
 
-### 5.3 Arquitectura del Asistente Virtual RAG (Retrieval-Augmented Generation)
+### 5.3 RAG Virtual Assistant Architecture
 
-El módulo de RAG utiliza ChromaDB para resolver preguntas sobre el contenido de los documentos en 4 pasos principales:
+The RAG module utilizes ChromaDB to answer document-related queries in 4 main steps:
 
 ```
-[Pregunta del Usuario] 
-         │
-         ▼
- 1. Generación de Embedding del Prompt (Vector de Dimensión N)
-         │
-         ▼
- 2. Búsqueda Vectorial (ChromaDB: Cosine Similarity + Filter by owner_id)
-         │
-         ▼
- 3. Recuperación de los Top-K Chunks de Texto más Relevantes
-         │
-         ▼
- 4. Augmentación de Prompt a LLM -> Respuesta Grounded & Precisa
+[User Query] 
+     │
+     ▼
+ 1. Prompt Embedding Generation (N-Dimensional Vector)
+     │
+     ▼
+ 2. Vector Search (ChromaDB: Cosine Similarity + Filter by owner_id)
+     │
+     ▼
+ 3. Retrieval of Top-K Most Relevant Text Chunks
+     │
+     ▼
+ 4. Prompt Augmentation to LLM -> Grounded & Accurate Response
 ```
 
 ---
 
-## 6. Demostración Integrada del Flujo de Datos
+## 6. Integrated Data Flow Walkthrough
 
-Para validar el diseño armónico entre las 4 bases de datos, a continuación se describe la secuencia de operaciones que ocurren en el sistema durante el ciclo de vida de un documento:
+To demonstrate seamless integration across all 4 database engines, the following sequence illustrates system operations during a document's lifecycle:
 
-1. **Carga y Etiquetado (MongoDB):**  
-   El usuario `usr_109283` sube un PDF titulado *"Redes Neuronales Convolucionales"*. MongoDB almacena los metadatos del archivo en la colección `documents` con las etiquetas `["IA", "Deep Learning"]`.
+1. **Upload and Tagging (MongoDB):**  
+   User `usr_109283` uploads a PDF titled *"Convolutional Neural Networks"*. MongoDB stores document metadata in the `documents` collection with tags `["IA", "Deep Learning"]`.
 
-2. **Indexación Vectorial (ChromaDB):**  
-   El documento es extraído y dividido en 15 *chunks*. Cada *chunk* se convierte en un vector y se almacena en ChromaDB junto con los metadatos del documento.
+2. **Vector Indexing (ChromaDB):**  
+   Text is extracted and split into 15 chunks. Each chunk is embedded as a vector and stored in ChromaDB alongside document metadata.
 
-3. **Construcción del Grafo por Etiquetas (Dgraph):**  
-   Se crea el nodo `Document` en Dgraph. Se vincula mediante el predicado `has_tag` a los nodos `Tag` correspondientes (`"IA"` y `"Deep Learning"`). Esto conecta automáticamente el documento con otros archivos previos que poseen esas mismas etiquetas.
+3. **Graph Construction by Tags (Dgraph):**  
+   A `Document` node is created in Dgraph and linked via the `has_tag` predicate to the corresponding `Tag` nodes (`"IA"` and `"Deep Learning"`). This automatically connects the document to pre-existing files sharing those tags.
 
-4. **Interacción Conversacional y Auditoría (ChromaDB + Cassandra):**  
-   El usuario formula la pregunta: *"¿Qué función cumplen las capas de pooling?"*.  
-   * **ChromaDB** ejecuta una búsqueda por similitud vectorial y recupera los 3 fragmentos de texto más relevantes para generar la respuesta.
-   * **Cassandra** registra en tiempo real el evento de la pregunta en la tabla `assistant_query_log` y la acción de lectura en `user_activity_log`.
+4. **Conversational Interaction & Logging (ChromaDB + Cassandra):**  
+   The user asks: *"What is the function of pooling layers?"*.  
+   * **ChromaDB** executes a vector similarity search and retrieves the top 3 relevant text chunks to ground the LLM response.  
+   * **Cassandra** logs the question event in real time into `assistant_query_log` and the read action into `user_activity_log`.
 
 ---
 
-## 7. Conclusión y Justificación Arquitectural
+## 7. Conclusion & Architectural Justification
 
-La combinación de **MongoDB, Dgraph, Cassandra y ChromaDB** en **DocuMind Drive** demuestra una arquitectura NoSQL políglota equilibrada y highly especializada:
-* **MongoDB** proporciona la flexibilidad necesaria para datos transaccionales de usuario y metadatos variables.
-* **Dgraph** resuelve eficientemente la exploración de relaciones complejas N:M mediante recorridos de grafos basados en etiquetas.
-* **Cassandra** absorbe el patrón intensivo de escrituras de series temporales para logs de auditoría sin degradar la base de datos principal.
-* **ChromaDB** aporta la capacidad conversacional e inteligencia semántica esencial para el funcionamiento del asistente RAG.
+The combination of **MongoDB, Dgraph, Cassandra, and ChromaDB** in **DocuMind Drive** showcases a balanced, highly specialized polyglot NoSQL architecture:
+* **MongoDB** provides the required flexibility for transactional user data and variable file metadata.
+* **Dgraph** efficiently handles complex N:M relationship exploration via tag-based graph traversals.
+* **Cassandra** absorbs write-intensive time-series workloads for audit logging without degrading the primary database.
+* **ChromaDB** delivers conversational capabilities and semantic intelligence required to power the RAG virtual assistant.
