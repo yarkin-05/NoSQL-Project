@@ -16,7 +16,7 @@
 
 A continuación se resume la asignación propuesta de los **35 requerimientos funcionales (RF-01 a RF-35)** a los módulos y bases de datos principales:
 
-| ID Requerimiento | Módulo del Sistema | Descripción Funcional | Base de Datos NoSQL Principal |
+| Requirement ID | System Module | Functional Description | Primary NoSQL Database |
 | :--- | :--- | :--- | :--- |
 | **RF-01 a RF-05** | Gestión de usuarios | Registro, autenticación, perfil, preferencias y roles. | **MongoDB** |
 | **RF-06 a RF-12** | Gestión documental | Carga, metadatos, versiones, edición, borrado lógico, categorías y etiquetas. | **MongoDB** |
@@ -70,14 +70,14 @@ Estos son criterios propuestos para probar cada requerimiento:
 
 ---
 
-## 2. Modelo de Datos en MongoDB (Almacén de Documentos)
+## 2. MongoDB Data Model (Document Store)
 
 **MongoDB** actúa como la base de datos operacional principal para el manejo de entidades semiestructuradas del sistema, almacenando perfiles y metadatos detallados de los archivos digitales.
 
-### 2.1 Esquema de Colecciones y Estructura JSON
+### 2.1 Collection Schemas & JSON Structure
 
-#### Colección: `users`
-Almacena la información de cuenta, credenciales encriptadas y preferencias del sistema para cada usuario registrado.
+#### Collection: `users`
+Stores account information, encrypted credentials, and system preferences for each registered user.
 
 ```json
 {
@@ -95,8 +95,8 @@ Almacena la información de cuenta, credenciales encriptadas y preferencias del 
 }
 ```
 
-#### Colección: `documents`
-Almacena los metadatos completos de cada archivo subido al sistema, incluyendo sus atributos técnicos, propietario y la lista de etiquetas (*tags*) asignadas por el usuario.
+#### Collection: `documents`
+Stores complete metadata for each file uploaded to the system, including technical attributes, owner information, and user-assigned tags.
 
 ```json
 {
@@ -137,10 +137,10 @@ db.documents.createIndex({ title: "text", summary: "text" });
 db.documents.createIndex({ user_id: 1, is_deleted: 1, mime_type: 1 });
 ```
 
-### 2.3 Pipelines de Agregación (Aggregation Pipelines)
+### 2.3 Aggregation Pipelines
 
-#### Pipeline 1: Análisis de Espacio de Almacenamiento Utilizado por Tipo de Archivo
-Este pipeline calcula el total de bytes consumidos por un usuario agrupados por el tipo MIME de sus archivos, filtrando documentos que no hayan sido eliminados.
+#### Pipeline 1: Storage Space Analysis by File Type
+Calculates total bytes consumed by a user grouped by MIME type, excluding soft-deleted documents.
 
 ```javascript
 db.documents.aggregate([
@@ -200,6 +200,8 @@ db.documents.aggregate([
   }
 ])
 ```
+
+Con el documento de ejemplo, `nosql` y `databases` aparecen una vez cada una.
 
 Con el documento de ejemplo, `nosql` y `databases` aparecen una vez cada una.
 
@@ -292,14 +294,14 @@ RETURN author.user_id, author.name, document.title;
 
 ---
 
-## 4. Modelo de Datos en Cassandra (Almacén de Series Temporales y Logs de Actividad)
+## 4. Cassandra Data Model (Time-Series Activity Log Store)
 
 **Cassandra** registra eventos de actividad e interacciones con el asistente. Las tablas se diseñan alrededor de consultas por usuario y día.
 
-### 4.1 Definición de Tablas CQL y Claves Primarias
+### 4.1 CQL Table Definitions & Primary Keys
 
-#### Tabla 1: `user_activity_log`
-Registra cada acción ejecutada por el usuario en la plataforma (subida de archivos, descargas, aperturas, eliminación).
+#### Table 1: `user_activity_log`
+Logs every user action executed across the platform (file uploads, downloads, opens, deletions).
 
 ```sql
 CREATE KEYSPACE IF NOT EXISTS documents_app
@@ -322,8 +324,8 @@ CREATE TABLE IF NOT EXISTS user_activity_log (
 * **Partition Key `(user_id, activity_date)`:** Agrupa los eventos de un usuario por día.
 * **Clustering Key `(timestamp DESC, activity_id DESC)`:** Ordena los eventos de cada partición del más reciente al más antiguo.
 
-#### Tabla 2: `assistant_query_log`
-Registra la interacción conversacional entre el usuario y el asistente inteligente (preguntas realizadas y métricas de latencia de respuesta).
+#### Table 2: `assistant_query_log`
+Logs conversational interactions between the user and the virtual assistant (prompts asked and response latency metrics).
 
 ```sql
 CREATE TABLE IF NOT EXISTS assistant_query_log (
@@ -344,7 +346,7 @@ CREATE TABLE IF NOT EXISTS assistant_query_log (
 
 El factor de replicación 1 del ejemplo es solo para una práctica de un nodo; en un clúster debe configurarse según su topología.
 
-### 4.2 Modelo Orientado a Consultas (*Query-Driven Design*)
+### 4.2 Query-Driven Design Model
 
 Los siguientes ejemplos ilustran inserciones y consultas CQL:
 
@@ -376,13 +378,13 @@ LIMIT 10;
 
 ---
 
-## 5. Modelo de Datos en ChromaDB (Base de Datos Vectorial y RAG)
+## 5. ChromaDB Data Model (Vector Database & RAG)
 
 **ChromaDB** es el motor vectorial para la búsqueda semántica y la recuperación de contexto del asistente mediante **Generación Aumentada por Recuperación (RAG)**.
 
-### 5.1 Colección de Vectores y Atributos de Metadatos
+### 5.1 Vector Collection & Metadata Attributes
 
-En ChromaDB se define la colección `document_embeddings`. Cada elemento indexado representa un fragmento de texto (*chunk*) extraído de un archivo cargado.
+In ChromaDB, the `document_embeddings` collection is defined. Each indexed item represents a text chunk extracted from an uploaded document.
 
 * **Estructura del registro vectorial:**
   * **ID:** `doc001_v1_chunk0`
@@ -399,7 +401,7 @@ En ChromaDB se define la colección `document_embeddings`. Cada elemento indexad
     }
     ```
 
-### 5.2 Estrategia de Segmentación (*Chunking*) y Modelo de Embeddings
+### 5.2 Text Chunking Strategy & Embeddings Model
 
 1. **Estrategia de Segmentación (*Text Chunking*):**
    * **Tamaño de fragmento:** objetivo de 512 tokens.
