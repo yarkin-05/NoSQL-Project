@@ -122,7 +122,7 @@ Stores complete metadata for each file uploaded to the system, including technic
 
 Para favorecer las operaciones de lectura y filtrado, se definen los siguientes índices:
 
-1. **Índices únicos de usuario y documento:** `user_id` identifica cuentas y `(user_id, document_id)` evita duplicar documentos para un usuario.
+1. **Índices únicos:** `user_id` y `email` identifican cuentas; `document_id` es globalmente único, de acuerdo con el contrato compartido.
 
 2. **Índice multikey de etiquetas:** permite buscar etiquetas dentro del arreglo `tags`.
 3. **Índice textual:** permite búsquedas por palabras clave en `title` y `summary`.
@@ -131,11 +131,30 @@ Para favorecer las operaciones de lectura y filtrado, se definen los siguientes 
 ```javascript
 db.users.createIndex({ user_id: 1 }, { unique: true });
 db.users.createIndex({ email: 1 }, { unique: true });
-db.documents.createIndex({ user_id: 1, document_id: 1 }, { unique: true });
+db.documents.createIndex({ document_id: 1 }, { unique: true });
 db.documents.createIndex({ user_id: 1, tags: 1 });
 db.documents.createIndex({ title: "text", summary: "text" });
 db.documents.createIndex({ user_id: 1, is_deleted: 1, mime_type: 1 });
 ```
+
+La inicialización de la aplicación también crea validadores `$jsonSchema` para
+`users` y `documents`, y los índices restantes, incluidos email único y tags.
+El tamaño se almacena como `file_size_byte`, y las fechas como BSON `Date`.
+
+### Ejecutar MongoDB 7 localmente
+
+Para una instalación local que requiere específicamente MongoDB 7, inicia el
+contenedor con:
+
+```bash
+docker run --name NoSQL_project -d -p 27017:27017 mongo:7
+```
+
+Configura `MONGO_URI=mongodb://127.0.0.1:27017/` y
+`MONGO_DB=documents_app` en `.env`, instala las dependencias con
+`pip install -r requirements.txt` y ejecuta `python main.py --init` para
+crear las colecciones validadas e índices. No inicies a la vez el servicio
+MongoDB de Docker Compose, pues ambos intentan publicar el puerto 27017.
 
 ### 2.3 Aggregation Pipelines
 
@@ -245,6 +264,12 @@ FOR (t:Tag) REQUIRE t.tag_name IS UNIQUE;
 ```
 
 No se requiere una directiva `@reverse`: las relaciones de Neo4j se pueden recorrer en sentido inverso.
+
+`python main.py --init` crea estas tres restricciones. La indexación lee el
+documento activo y su propietario desde MongoDB y sincroniza los nodos y
+relaciones `CREATED`, `OWNED_BY` y `TAGGED_BY`; MongoDB sigue siendo la fuente
+de verdad. La eliminación de nodos del grafo debe invocarse después del
+borrado lógico del documento en MongoDB.
 
 ### 3.3 Consultas Cypher
 

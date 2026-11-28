@@ -1,7 +1,7 @@
-# Jacqueline: conexiones y operaciones Cypher.
 import os
 from neo4j import GraphDatabase
 from dotenv import load_dotenv
+
 load_dotenv()
 
 
@@ -12,6 +12,15 @@ def get_neo4j():
 
 def init_neo4j(driver):
     with driver.session() as session:
-        for label, field in [('User', 'user_id'), ('Document', 'document_id'), ('Tag', 'tag_name')]:
-            session.run(f'CREATE CONSTRAINT unique_{field} IF NOT EXISTS FOR (n:{label}) REQUIRE n.{field} IS UNIQUE').consume()
-    # TODO: implementar CREATED, OWNED_BY y TAGGED_BY.
+        session.run(
+            'CREATE CONSTRAINT unique_user_id IF NOT EXISTS '
+            'FOR (n:User) REQUIRE n.user_id IS UNIQUE'
+        ).consume()
+        session.run(
+            'CREATE CONSTRAINT unique_document_id IF NOT EXISTS '
+            'FOR (n:Document) REQUIRE n.document_id IS UNIQUE'
+        ).consume()
+        session.run(
+            'CREATE CONSTRAINT unique_tag_name IF NOT EXISTS '
+            'FOR (n:Tag) REQUIRE n.tag_name IS UNIQUE'
+        ).consume()
