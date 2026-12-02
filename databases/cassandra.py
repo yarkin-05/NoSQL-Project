@@ -1,11 +1,11 @@
-# Alia: conexiones y operaciones CQL.
+# Alia: connection and CQL operations.
 import os
-from cassandra.cluster import Cluster
 from dotenv import load_dotenv
 load_dotenv()
 
 
 def get_cassandra():
+    from cassandra.cluster import Cluster
     cluster = Cluster([os.environ['CASSANDRA_HOST']], port=int(os.environ['CASSANDRA_PORT']))
     try:
         return cluster.connect()
@@ -44,4 +44,12 @@ def init_cassandra(session):
                     document_filter_id text,
                     PRIMARY KEY ((user_id, query_date), query_timestamp, query_id)
                     ) WITH CLUSTERING ORDER BY (query_timestamp DESC, query_id DESC);
+    """)
+
+    # Denormalized access pattern: recent document events only.
+    session.execute("""CREATE TABLE IF NOT EXISTS documents_app.recent_document_activity (
+                    user_id text, activity_date date, timestamp timestamp,
+                    activity_id uuid, action_type text, document_id text, detail text,
+                    PRIMARY KEY ((user_id, activity_date), timestamp, activity_id)
+                    ) WITH CLUSTERING ORDER BY (timestamp DESC, activity_id DESC);
     """)

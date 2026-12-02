@@ -7,3 +7,6 @@ __pycache__/
 .vscode/
 data/chroma/
 data/uploads/
+data/chroma_example/
+
+data/chroma_bge/

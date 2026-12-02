@@ -42,14 +42,17 @@ def log_activity(user_id, action, document_id=None, detail=None):
 
     now = datetime.now(timezone.utc)
 
-    _execute(
-        """INSERT INTO documents_app.user_activity_log
-           (user_id, activity_date, timestamp, activity_id,
-            action_type, document_id, detail)
-           VALUES (%s, %s, %s, %s, %s, %s, %s)""",
-        (user_id, now.date(), now, uuid4(),
-         action, document_id, detail)
-    )
+    values = (user_id, now.date(), now, uuid4(), action, document_id, detail)
+    columns = "(user_id, activity_date, timestamp, activity_id, action_type, document_id, detail)"
+    placeholders = "VALUES (%s, %s, %s, %s, %s, %s, %s)"
+    insert = f"INSERT INTO documents_app.user_activity_log {columns} {placeholders}"
+    if action in {'UPLOAD', 'DOWNLOAD', 'OPEN'}:
+        recent = f"INSERT INTO documents_app.recent_document_activity {columns} {placeholders}"
+        # Logged batch: same event ID and timestamp in both projections.
+        _execute(f"BEGIN BATCH {insert}; {recent}; APPLY BATCH", values + values)
+    else:
+        _execute(insert, values)
+    return values[3]
 
 
 # RF-23 : RF-26
@@ -103,17 +106,11 @@ def get_recent_document_activity(user_id, activity_date, limit=10):
     if limit <= 0:
         raise ValueError('Limit must be positive')
 
-    activities = get_activity(user_id, activity_date)
-    results = []
-
-    for activity in activities:
-        if activity.action_type in ('UPLOAD', 'DOWNLOAD', 'OPEN'):
-            results.append(activity)
-
-        if len(results) == limit:
-            break
-
-    return results
+    _validate_user_id(user_id)
+    return _execute(
+        """SELECT * FROM documents_app.recent_document_activity
+           WHERE user_id = %s AND activity_date = %s LIMIT %s""",
+        (user_id, activity_date, limit), fetch=True)
 
 # Retrieve activity history across daily partitions.
 # Section 1.1.1.3
@@ -123,6 +120,8 @@ def get_activity_history(user_id, start_date, end_date):
     start = date.fromisoformat(start_date)
     end = date.fromisoformat(end_date)
 
+    if (end - start).days > 30:
+        raise ValueError('History is limited to 31 daily partitions per request')
     if start > end:
         raise ValueError('Invalid date range')
 

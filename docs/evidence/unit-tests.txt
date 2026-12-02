@@ -1,0 +1,15 @@
+test_bge_512_total_and_50_overlap (test_cassandra_chroma.LocalTests.test_bge_512_total_and_50_overlap) ... ok
+test_chunk_overlap_and_pages (test_cassandra_chroma.LocalTests.test_chunk_overlap_and_pages) ... ok
+test_collection_rejects_previous_embedding_model (test_cassandra_chroma.LocalTests.test_collection_rejects_previous_embedding_model) ... ok
+test_invalid_overlap (test_cassandra_chroma.LocalTests.test_invalid_overlap) ... ok
+test_log_types_and_denormalization (test_cassandra_chroma.LocalTests.test_log_types_and_denormalization) ... ok
+test_no_access_no_chroma_query (test_cassandra_chroma.LocalTests.test_no_access_no_chroma_query) ... ok
+test_no_context_is_logged_without_llm (test_cassandra_chroma.LocalTests.test_no_context_is_logged_without_llm) ... ok
+test_owner_version_distance_filter (test_cassandra_chroma.LocalTests.test_owner_version_distance_filter) ... ok
+test_primary_key_queries (test_cassandra_chroma.LocalTests.test_primary_key_queries) ... ok
+test_rag_passes_retrieved_context_and_audits (test_cassandra_chroma.LocalTests.test_rag_passes_retrieved_context_and_audits) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.005s
+
+OK
