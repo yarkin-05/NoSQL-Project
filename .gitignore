@@ -9,3 +9,6 @@ __pycache__/
 data/chroma/
 data/uploads/
 .nosql_session
+data/chroma_example/
+
+data/chroma_bge/
