@@ -70,6 +70,19 @@ DOCUMENT_VALIDATOR = {
     },
 }
 
+SESSION_VALIDATOR = {
+    '$jsonSchema': {
+        'bsonType': 'object',
+        'required': ['token_hash', 'user_id', 'created_at', 'expires_at'],
+        'properties': {
+            'token_hash': {'bsonType': 'string', 'minLength': 1},
+            'user_id': {'bsonType': 'string', 'minLength': 1},
+            'created_at': {'bsonType': 'date'},
+            'expires_at': {'bsonType': 'date'},
+        },
+    },
+}
+
 
 def _set_validator(db, collection_name, validator):
     if collection_name in db.list_collection_names():
@@ -91,9 +104,12 @@ def _set_validator(db, collection_name, validator):
 def init_mongodb(db):
     _set_validator(db, 'users', USER_VALIDATOR)
     _set_validator(db, 'documents', DOCUMENT_VALIDATOR)
+    _set_validator(db, 'sessions', SESSION_VALIDATOR)
 
     db.users.create_index('user_id', unique=True)
     db.users.create_index('email', unique=True)
+    db.sessions.create_index('token_hash', unique=True)
+    db.sessions.create_index('expires_at', expireAfterSeconds=0)
 
     # document_id is globally unique across owners, as required by the shared contract.
     db.documents.create_index('document_id', unique=True)

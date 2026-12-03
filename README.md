@@ -138,8 +138,10 @@ db.documents.createIndex({ user_id: 1, is_deleted: 1, mime_type: 1 });
 ```
 
 La inicialización de la aplicación también crea validadores `$jsonSchema` para
-`users` y `documents`, y los índices restantes, incluidos email único y tags.
-El tamaño se almacena como `file_size_byte`, y las fechas como BSON `Date`.
+`users`, `documents` y `sessions`, junto con sus índices. Las sesiones guardan
+un hash del token y expiran después de ocho horas; MongoDB elimina las
+expiradas mediante un índice TTL. El tamaño se almacena como `file_size_byte`,
+y las fechas como BSON `Date`.
 
 ### Ejecutar MongoDB 7 localmente
 
@@ -152,9 +154,69 @@ docker run --name NoSQL_project -d -p 27017:27017 mongo:7
 
 Configura `MONGO_URI=mongodb://127.0.0.1:27017/` y
 `MONGO_DB=documents_app` en `.env`, instala las dependencias con
-`pip install -r requirements.txt` y ejecuta `python main.py --init` para
-crear las colecciones validadas e índices. No inicies a la vez el servicio
-MongoDB de Docker Compose, pues ambos intentan publicar el puerto 27017.
+`pip install -r requirements.txt` y ejecuta
+`python main.py --init --only mongodb` para crear las colecciones validadas e
+índices. No inicies a la vez el servicio MongoDB de Docker Compose, pues ambos
+intentan publicar el puerto 27017.
+
+Para iniciar Neo4j usando las credenciales de `.env`, abre otra terminal y
+ejecuta `docker compose up -d neo4j`. Después inicializa ambos motores con:
+
+```bash
+python main.py --init --only mongodb --only neo4j
+```
+
+La opción `--only` evita que la comprobación dependa de Cassandra y ChromaDB,
+que pueden iniciarse e inicializarse por separado cuando sus servicios estén
+listos.
+
+### Servicios MongoDB y Neo4j
+
+Registra primero una cuenta (la contraseña se solicita de forma interactiva):
+
+```bash
+python cli.py register --user-id aly01 --name Aly --email aly@example.test
+```
+
+Las cuentas nuevas reciben el rol `student`. Para designar al administrador
+inicial, un operador con acceso local a MongoDB debe asignar ese rol una sola
+vez; luego los administradores pueden usar `services.users.assign_role()`:
+
+```bash
+docker exec -it NoSQL_project mongosh documents_app
+```
+
+```javascript
+db.users.updateOne(
+  { user_id: "aly01" },
+  { $set: { role: "admin" } }
+)
+```
+
+Inicia sesión para crear una sesión y cargar un archivo. La sesión se guarda
+localmente en `.nosql_session` (ignorado por Git) y MongoDB conserva solo el
+hash del token. El comando de carga rechaza solicitudes sin una sesión activa:
+
+```bash
+python cli.py login --user-id aly01
+python cli.py upload \
+  --file data/sample_documents/nosql-fundamentals.md \
+  --title "NoSQL fundamentals" \
+  --tag nosql --tag databases --tag rag \
+  --category Coursework \
+  --document-id doc001
+python cli.py logout
+```
+
+Después de cerrar sesión, vuelve a ejecutar `upload` para comprobar que se
+rechaza hasta que el usuario inicie sesión de nuevo.
+
+`services.documents` también ofrece listado, búsqueda, edición, reemplazo con
+historial de versiones y borrado lógico. `services.analytics` calcula
+almacenamiento activo por usuario y tipo, etiquetas populares y porcentaje de
+cuota. `services.graph` ofrece recomendaciones Jaccard, recorrido de dos saltos
+y búsqueda del creador. La indexación vectorial y el registro en Cassandra se
+integran desde sus respectivos servicios cuando esos módulos estén listos.
 
 ### 2.3 Aggregation Pipelines
 
