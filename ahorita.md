@@ -1,110 +1,198 @@
-# MongoDB user and document demo
+# Complete DocuMind Drive Demo
 
-This walkthrough demonstrates user registration, roles, successful login, and
-document upload. Run commands from the `NoSQL-Project` directory.
+This walkthrough demonstrates the current MongoDB, Neo4j, Cassandra, and
+ChromaDB features from the project root (`NoSQL-Project`).
 
-## 1. Start the databases and initialize the project
+## What this demo covers
 
-If the MongoDB container already exists but is stopped, start it:
+- **MongoDB:** user registration, roles, login sessions, and document metadata.
+- **Neo4j:** document ownership, tags, and related-document recommendations.
+- **ChromaDB:** text chunking, BGE-small embeddings, and owner-scoped semantic
+  search.
+- **Cassandra:** activity and assistant-query history.
+
+Successful CLI logins now write a `LOGIN` event to Cassandra. Uploads and
+replacements save MongoDB metadata, synchronize Neo4j and ChromaDB, then write
+`UPLOAD` or `UPDATE` to Cassandra before reporting success. Semantic searches
+and assistant requests also write their activity and query records. The
+`services.audit_demo` CLI is still used to run searches, ask questions, and
+inspect records manually.
+
+That local demo CLI accepts a `user_id` directly and does not authenticate a
+MongoDB session. Use it only with trusted local data; do not expose it as a
+public endpoint.
+
+The text pipeline accepts PDF, TXT, and Markdown files. Image files such as
+JPG and PNG are not currently supported for upload or semantic indexing.
+
+## 1. Prepare Python and environment settings
+
+Run the commands from the project root. If the project environment already
+exists, activate it; otherwise create it and install dependencies:
+
+```bash
+python3.11 -m venv .venv311  # run only if .venv311 does not exist
+source .venv311/bin/activate
+pip install -r requirements.txt
+```
+
+If `.env` does not exist, create it from the example and then edit its local
+settings. Do not overwrite an existing `.env`:
+
+```bash
+cp .env.example .env
+```
+
+Keep the local Neo4j password in `.env`; do not commit or share that file.
+
+Check that `.env` has the connection settings for MongoDB, Cassandra, and
+Neo4j, and the ChromaDB settings:
+
+```text
+MONGO_URI=mongodb://127.0.0.1:27017/
+MONGO_DB=documents_app
+CASSANDRA_HOST=127.0.0.1
+CASSANDRA_PORT=9042
+NEO4J_URI=bolt://127.0.0.1:7687
+NEO4J_USER=neo4j
+NEO4J_PASSWORD=<your-local-neo4j-password>
+CHROMA_PATH=./data/chroma
+CHROMA_COLLECTION=document_embeddings
+EMBEDDING_MODEL=BAAI/bge-small-en-v1.5
+CHUNK_SIZE=512
+CHUNK_OVERLAP=50
+```
+
+The Ollama settings (`OLLAMA_URL`, `OLLAMA_MODEL`, and `OLLAMA_TIMEOUT`) are needed for the language-model.
+
+## 2. Start the databases and initialize their schemas
+
+### MongoDB
+
+If you already use the MongoDB container named `NoSQL_project`, start it:
 
 ```bash
 docker start NoSQL_project
 ```
 
-For a first-time MongoDB setup instead, create the container:
+For a first-time setup with that container name instead, create it:
 
 ```bash
 docker run --name NoSQL_project -d -p 27017:27017 mongo:7
 ```
 
-Start Neo4j, activate the project virtual environment, and initialize both
-databases:
+### Cassandra and Neo4j
+
+Start Cassandra and Neo4j through Compose:
 
 ```bash
-docker compose up -d neo4j
-source .venv311/bin/activate
-python main.py --init --only mongodb --only neo4j
+docker compose up -d cassandra neo4j
+docker compose ps
 ```
 
-The `.env` file must contain the local MongoDB and Neo4j connection settings.
-Document uploads synchronize tags with Neo4j, so Neo4j must be running for the
-upload demonstration. Initialization also creates the MongoDB `sessions`
-collection and its indexes.
+Initialize all four databases and create the initial collections, tables, and
+indexes:
 
-## 2. Run the automated tests
+```bash
+python main.py --init \
+  --only mongodb \
+  --only cassandra \
+  --only neo4j \
+  --only chromadb
+```
 
-The tests in `tests/` use mock database objects. They check service behavior
-without inserting demo data into the running MongoDB or Neo4j instances.
+Each database should print `OK`. ChromaDB is embedded in the Python process and does not need its own Docker container. 
+
+The first embedding operation may
+download the BGE-small model and can take longer than later runs.
+
+
+## 3. Run the automated unit tests
+
+The normal test discovery command runs the unit tests, which use mocks and do
+not add demo records to the running databases:
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-The current suite has seventeen tests covering user privacy, session token
-creation and revocation, CLI login/logout, upload authentication, quota
-handling, version retention, soft deletion, duplicate document IDs, storage
-reporting, and graph recommendations.
-
-## 3. Register an admin and a regular user
-
-New users receive the `student` role. Register a demo admin account (the
-password is entered at the hidden prompt, not included in the command):
+The current suite contains 30 unit tests. A separate live integration test
+exists for Cassandra, MongoDB, and ChromaDB; it writes temporary records and
+leaves its Cassandra audit events in the test database:
 
 ```bash
-python cli.py register --user-id admin-test --name "Test Admin" --email admin-test@example.test
+python -m tests.integration_cassandra_chroma
 ```
 
-For the first admin only, promote that registered account directly in MongoDB.
-If an admin already exists, skip this bootstrap step and use that admin instead.
+
+## 4. Register demo users and show their roles
+
+New users receive the `student` role. Register a demo  a
+regular user, an admin user was previosuly registered. Passwords are entered at hidden prompts and therefore not part of the
+commands:
+
+```bash
+
+python cli.py register --user-id ahorita_user_01 \
+  --name "Ahorita User" --email ahorita_user_01@example.test
+```
+
+Open `mongosh` like this:
 
 ```bash
 docker exec -it NoSQL_project mongosh documents_app
 ```
+
+
 
 At the `mongosh` prompt:
 
 ```javascript
-db.users.updateOne(
-  { user_id: "admin-test" },
-  { $set: { role: "admin" } }
-)
 
-exit
-```
-
-Register a regular student account:
-
-```bash
-python cli.py register --user-id regular_01 --name "Regular user" --email regular_01@example.test
-```
-
-If either user ID or email was used before, choose a new one. Registration
-prompts for the password without echoing it.
-
-## 4. Show registered users and their roles
-
-In `mongosh`, run this query. It displays profile and role information but
-deliberately excludes password hashes:
-
-```javascript
 db.users.find(
   {},
   { _id: 0, user_id: 1, name: 1, email: 1, role: 1, created_at: 1 }
 ).sort({ user_id: 1 }).forEach(printjson)
+
+exit
 ```
 
-Expected result: `admin-test` has role `admin`, and `regular_01` has role
-`student`.
+The query deliberately does not display password hashes. If an ID or email
+was already used, register with a different one.
 
-## 5. Prove that upload requires a login session
+## 5. Show that document upload requires login
 
-Exit `mongosh` with `exit`. Make sure no session is active:
+Make sure no CLI session is active, then try an upload while logged out:
 
 ```bash
 python cli.py logout
+
+python cli.py upload \
+  --file data/sample_documents/nosql-fundamentals.md \
+  --title "NoSQL Fundamentals" \
+  --tag nosql --tag databases --tag demo \
+  --category Coursework \
+  --document-id complete-doc-01
 ```
 
-Try to upload while logged out:
+The upload should be rejected with a message that asks you to log in. You may
+also try an incorrect password with the next command; it should print
+`Invalid user ID or password.` and create no session.
+
+```bash
+python cli.py login --user-id ahorita_user_01
+```
+
+Run the login command again and enter the correct password. A successful login
+prints `Logged in as: Demo User`. The local token is stored in
+`.nosql_session`; MongoDB stores only its hash, and the session expires after
+eight hours. The successful login is also recorded as a `LOGIN` event in
+Cassandra. If Cassandra logging fails, the CLI reports the error and revokes
+the new session rather than reporting a successful login.
+
+## 6. Upload documents and demonstrate Neo4j
+
+Upload the first document while logged in:
 
 ```bash
 python cli.py upload \
@@ -112,141 +200,55 @@ python cli.py upload \
   --title "NoSQL Fundamentals" \
   --tag nosql --tag databases --tag demo \
   --category Coursework \
-  --document-id demo-doc-01
+  --summary "An introduction to NoSQL stores used by DocuMind Drive." \
+  --document-id complete-doc-01
 ```
 
-It should be rejected with:
-
-```text
-Not logged in. Run `python cli.py login --user-id <user-id>` first.
-```
-
-## 6. Log in and upload the sample document
-
-Test invalid credentials first:
+For useful graph recommendations, upload the five samples below. Their tags
+overlap intentionally. If any document ID is already in MongoDB, use a new
+unique ID consistently in the later queries.
 
 ```bash
-python cli.py login --user-id regular_01
+python cli.py upload --file data/sample_documents/neo4j-fundamentals.md --title "Neo4j Fundamentals" --tag neo4j --tag graph-database --tag cypher --category Coursework --document-id complete-graph-01
+
+python cli.py upload --file data/sample_documents/graph-traversal.md --title "Graph Traversal" --tag neo4j --tag graph-database --tag traversal --category Coursework --document-id complete-graph-02
+
+python cli.py upload --file data/sample_documents/graph-recommendations.md --title "Graph-Based Recommendations" --tag graph-database --tag recommendations --tag similarity --category Coursework --document-id complete-graph-03
+
+python cli.py upload --file data/sample_documents/cypher-query-patterns.md --title "Cypher Query Patterns" --tag neo4j --tag cypher --tag query-patterns --category Coursework --document-id complete-graph-04
+
+python cli.py upload --file data/sample_documents/mongodb-document-metadata.md --title "MongoDB Document Metadata" --tag mongodb --tag documents --tag metadata --category Coursework --document-id complete-graph-05
 ```
 
-Enter an incorrect password. The CLI should print `Invalid user ID or
-password.` and must not create a session.
+Each upload stores metadata and a copied file in MongoDB, indexes its owner
+and tags in Neo4j, indexes its text chunks in ChromaDB, and records an `UPLOAD`
+event in Cassandra before printing success. If a step fails, the
+error identifies the failed integration; MongoDB may already contain the
+document, so do not repeat the upload with the same document ID to avoid duplicates. Inspect the
+graph at
+`http://localhost:7474` using the Neo4j username and password from `.env`.
+Run this Cypher query:
 
-Run the command again with the correct password:
+```cypher
+MATCH (u:User {user_id: "ahorita_user_01"})-[:CREATED]->(d:Document)
+OPTIONAL MATCH (d)-[:TAGGED_BY]->(t:Tag)
+RETURN u, d, t
+ORDER BY d.document_id
+```
+The query will display the user's documents and their tag nodes, it is better to see this query in tha table view.
 
-```bash
-python cli.py login --user-id regular_01
+As a plus, if wishing to see the schema and the complete database, use the following commands:
+
+```cypher
+call db.schema.visualization;
+
+match (n)-[r]->(d)
+return n,r,d;
+
 ```
 
-The password is entered at a hidden prompt. A successful login prints:
 
-```text
-Logged in as: Regular user
-```
-
-The CLI stores a private local token in `.nosql_session`; MongoDB stores only
-its hash. The session expires after eight hours. The token is not printed.
-
-Upload the sample while logged in:
-
-```bash
-python cli.py upload \
-  --file data/sample_documents/nosql-fundamentals.md \
-  --title "NoSQL Fundamentals" \
-  --tag nosql --tag databases --tag demo \
-  --category Coursework \
-  --summary "A sample document for the MongoDB and Neo4j demo." \
-  --document-id demo-doc-01
-```
-
-Expected output confirms the document ID and logged-in user. MongoDB stores the
-metadata and the copied file is placed under `data/uploads/`. Neo4j receives
-the document's tag relationships. If this ID was already used, choose a new
-`--document-id`.
-
-## 7. Verify the session, upload, and logout
-
-Open MongoDB:
-
-```bash
-docker exec -it NoSQL_project mongosh documents_app
-```
-
-While logged in, this query should show active session metadata, not its token:
-
-```javascript
-db.sessions.find(
-  { user_id: "regular_01" },
-  { _id: 0, user_id: 1, created_at: 1, expires_at: 1 }
-).forEach(printjson)
-```
-
-Verify the uploaded document:
-
-```javascript
-db.documents.find(
-  { user_id: "regular_01", document_id: "demo-doc-01" },
-  { _id: 0, document_id: 1, user_id: 1, title: 1, tags: 1, is_deleted: 1 }
-).forEach(printjson)
-```
-
-Exit `mongosh`, then log out:
-
-```bash
-python cli.py logout
-```
-
-The CLI prints `Logged out.` and MongoDB removes the active session. 
-
-To verify that no active sessions remain, run these commands in `mongosh`:
-
-```javascript
-db.sessions.find(
-  { expires_at: { $gt: new Date() } },
-  { _id: 0, user_id: 1, created_at: 1, expires_at: 1 }
-).forEach(printjson)
-
-db.sessions.countDocuments({
-  expires_at: { $gt: new Date() }
-})
-```
-
-The first command lists active sessions; the second counts them. The count is
-zero if no user currently has a valid session.
-
-## 8. Neo4j graph demo
-
-The sample files below have overlapping tags so recommendations and graph
-traversals return useful results. They are Markdown files because the uploader
-currently accepts PDF, TXT, and Markdown documents.
-
-Log in as the same user before uploading:
-
-```bash
-python cli.py login --user-id regular_01
-```
-
-Enter the password at the hidden prompt. Then upload the five samples:
-
-```bash
-python cli.py upload --file data/sample_documents/neo4j-fundamentals.md --title "Neo4j Fundamentals" --tag neo4j --tag graph-database --tag cypher --category Coursework --document-id neo4j-demo-01
-
-python cli.py upload --file data/sample_documents/graph-traversal.md --title "Graph Traversal" --tag neo4j --tag graph-database --tag traversal --category Coursework --document-id neo4j-demo-02
-
-python cli.py upload --file data/sample_documents/graph-recommendations.md --title "Graph-Based Recommendations" --tag graph-database --tag recommendations --tag similarity --category Coursework --document-id neo4j-demo-03
-
-python cli.py upload --file data/sample_documents/cypher-query-patterns.md --title "Cypher Query Patterns" --tag neo4j --tag cypher --tag query-patterns --category Coursework --document-id neo4j-demo-04
-
-python cli.py upload --file data/sample_documents/mongodb-document-metadata.md --title "MongoDB Document Metadata" --tag mongodb --tag documents --tag metadata --category Coursework --document-id neo4j-demo-05
-```
-
-Each successful upload saves the file and metadata in MongoDB and indexes the
-document, owner, and tags in Neo4j. `neo4j-demo-05` has no tags in common with
-the first document, so it should not appear as a recommendation for it.
-
-### Test Neo4j service functions
-
-Run this from the project directory while MongoDB and Neo4j are running:
+The service methods can also be exercised directly:
 
 ```bash
 python - <<'PY'
@@ -254,44 +256,225 @@ from services.graph import (
     get_document_author,
     get_related_documents,
     get_two_hop_documents,
-    index_document,
 )
 
-user_id = "regular_01"
-source_id = "neo4j-demo-01"
+user_id = "ahorita_user_01"
+document_id = "complete-graph-01"
 
-# Re-indexing is safe; document upload already creates this graph projection.
-print("Indexed:", index_document(user_id, source_id))
-print("Related:", get_related_documents(user_id, source_id))
-print("Two-hop:", get_two_hop_documents(user_id, source_id))
-print("Author:", get_document_author(user_id, source_id))
+print("Author:", get_document_author(user_id, document_id))
+print("Related:", get_related_documents(user_id, document_id))
+print("Two-hop:", get_two_hop_documents(user_id, document_id))
 PY
 ```
 
-Expected behavior:
+For the supplied tags, `complete-graph-02` and `complete-graph-04` should rank
+first with Jaccard scores of 0.5, followed by `complete-graph-03` at 0.2.
+`complete-graph-05` has no shared tags and should not be recommended.
 
-- `index_document` returns `neo4j-demo-01`.
-- `get_related_documents` returns `neo4j-demo-02` and `neo4j-demo-04` first,
-  followed by `neo4j-demo-03`; it excludes `neo4j-demo-05`.
-- `get_two_hop_documents` reports documents connected through shared tags.
-- `get_document_author` returns `regular_01` and the user's name.
 
-### Inspect the graph in Neo4j Browser
+## 7. Search the automatically indexed document in ChromaDB
 
-Open `http://localhost:7474` in browser, the project maps Neo4j's browser 
-Run this Cypher query to display the user's documents and their tag nodes:
+The upload in Step 6 automatically created ChromaDB vectors. No separate
+index command is needed for a normal successful upload. If an upload reports
+a ChromaDB indexing failure, retry the vector indexing after restoring
+ChromaDB:
 
-```cypher
-MATCH (u:User {user_id: "regular_01"})-[:CREATED]->(d:Document)
-OPTIONAL MATCH (d)-[:TAGGED_BY]->(t:Tag)
-RETURN u, d, t
-ORDER BY d.document_id
+```bash
+python -m services.audit_demo index ahorita_user_01 complete-doc-01
 ```
 
-The graph uses `CREATED` and `OWNED_BY` relationships between users and
-documents, and `TAGGED_BY` relationships between documents and tags.
+This recovery command reads the active document and current file version from
+MongoDB. Re-indexing the same version is safe.
 
-After the demo, `python cli.py logout` revokes the active session. The uploaded
-documents remain available for repeat graph tests. To upload the same samples
-again, choose new document IDs because document IDs are unique.
+Search the indexed text: 
+
+```bash
+python -m services.audit_demo search ahorita_user_01 \
+  "What does the document say about the NoSQL databases?" \
+  --document-id complete-doc-01
+```
+
+The results include the chunk text that matched, source metadata, and cosine distance (lower
+distance is closer). This semantic search also writes a `SEMANTIC_SEARCH`
+event to Cassandra. The Chunks can end or begin mid-sentence, and neighboring chunks may repeat a little because they overlap.
+
+
+To confirm owner isolation, query the fixture document
+`doc003`, which belongs to `demo_other`:
+
+```bash
+python -m services.audit_demo search ahorita_user_01 \
+  "What is in the greenhouse?" \
+  --document-id doc003
+```
+
+That search should return an empty list because `doc003` is not owned by
+`ahorita_user_01`.
+
+## 8. Demonstrate Cassandra and the optional RAG answer
+
+For the local fixture demonstration, seed three documents into MongoDB,
+index their chunks in ChromaDB, and write `UPLOAD` events to Cassandra:
+
+```bash
+python -m services.audit_demo seed-demo
+```
+
+The fixtures are `aly01/doc001`, `aly01/doc002`, and `demo_other/doc003`.
+`seed-demo` is a trusted local utility: it creates MongoDB document fixtures,
+but it does not create MongoDB user accounts or Neo4j graph nodes. Do not
+expose this CLI as a user-facing service. It refuses to overwrite a matching
+document ID that does not belong to its own fixture. Use a disposable local
+database or skip this step if those IDs already belong to real data.
+
+For an answer using the document uploaded by the logged-in user, install and
+start Ollama if it is not already running, and make sure the configured model
+is available:
+
+```bash
+ollama ps
+```
+Checks if ollama server ir already running.
+
+
+```bash
+ollama serve
+```
+
+Keep `ollama serve` running in a separate terminal, then ask a question:
+
+
+```bash
+python -m services.audit_demo ask ahorita_user_01 \
+  "What does the NoSQL Fundamentals document say about MongoDB and Neo4j?" \
+  --document-id complete-doc-01
+```
+
+The response includes the answer, cited source passages, retrieved-chunk
+count, elapsed time, and graph recommendations when available. The operation
+stores the prompt and retrieval metrics in Cassandra. If no relevant passage
+is found, the assistant returns its no-context message without calling Ollama.
+
+The `ask` operation on a seeded fixture owner may show that graph
+recommendations are unavailable: the fixture loader intentionally does not
+create Neo4j nodes or MongoDB user accounts. The answer and source retrieval
+are separate from those optional recommendations.
+
+## 9. Inspect activity in Cassandra
+
+The audit CLI defaults to the current UTC date. Show all daily activity, the
+denormalized recent document events, and assistant-query history:
+
+```bash
+python -m services.audit_demo activity ahorita_user_01
+python -m services.audit_demo recent ahorita_user_01
+python -m services.audit_demo assistant-history ahorita_user_01
+```
+
+`activity` includes events such as `LOGIN`, `UPLOAD`, `SEMANTIC_SEARCH`, and
+`ASSISTANT_QUERY`. `recent` contains document `UPLOAD`, `OPEN`, and `DOWNLOAD`
+events. `assistant-history` contains the prompt, retrieval count, elapsed time,
+and optional document filter. The fixture seeder also writes `UPLOAD` events
+for its sample records under `aly01` and `demo_other`.
+
+To inspect Cassandra directly:
+
+```bash
+docker compose exec cassandra cqlsh
+```
+
+At the `cqlsh` prompt:
+
+```sql
+DESCRIBE KEYSPACE documents_app;
+USE documents_app;
+DESCRIBE TABLE user_activity_log;
+DESCRIBE TABLE recent_document_activity;
+DESCRIBE TABLE assistant_query_log;
+```
+
+
+## 10. Verify ChromaDB records and MongoDB sessions
+
+Inspect the local ChromaDB collection and sample metadata:
+
+```bash
+python - <<'PY'
+from databases.chromadb_client import get_chromadb, init_chromadb
+
+collection = init_chromadb(get_chromadb())
+print("Collection:", collection.name)
+print("Total chunks:", collection.count())
+records = collection.get(
+    where={"owner_id": "ahorita_user_01"},
+    include=["metadatas"],
+)
+print("User chunks:", len(records["ids"]))
+print("Sample metadata:", records["metadatas"][:3])
+PY
+```
+
+Each record should include `owner_id`, `document_id`, `version`,
+`chunk_index`, `page_number`, `file_name`, and `token_count`.
+
+Check the MongoDB session and document records. With the standalone MongoDB
+container, open a shell using:
+
+```bash
+docker exec -it NoSQL_project mongosh documents_app
+```
+
+
+At the `mongosh` prompt:
+
+```javascript
+db.sessions.find(
+  { user_id: "ahorita_user_01" },
+  { _id: 0, user_id: 1, created_at: 1, expires_at: 1 }
+).forEach(printjson)
+
+db.documents.find(
+  { user_id: "ahorita_user_01", document_id: "complete-doc-01" },
+  { _id: 0, document_id: 1, user_id: 1, title: 1, tags: 1, is_deleted: 1 }
+).forEach(printjson)
+
+exit
+```
+
+Log out from the application CLI and verify the active session is gone:
+
+```bash
+python cli.py logout
+docker exec -it NoSQL_project mongosh documents_app
+```
+
+Open `mongosh` again using the appropriate command from above, then check:
+
+```javascript
+db.sessions.countDocuments({
+  user_id: "ahorita_user_01",
+  expires_at: { $gt: new Date() }
+})
+```
+
+The result should be `0`. The uploaded MongoDB documents and their Neo4j graph
+relationships remain available for repeat demonstrations.
+
+## Troubleshooting notes
+
+- **MongoDB port is already in use:** choose either the standalone
+  `NoSQL_project` container or the Compose `mongodb` service, not both.
+- **Cassandra connection error:** wait for Cassandra readiness, then rerun the
+  full initialization command from Step 2; inspect `docker compose logs
+  cassandra`.
+- **Neo4j authentication error:** confirm `.env` has the password for the
+  existing Neo4j database, then rerun the full initialization command from
+  Step 2.
+- **Chroma collection incompatibility:** use a new collection name or
+  persistent path and reindex active documents. Do not mix embedding models
+  in the same collection.
+- **No semantic results:** confirm the document is active in MongoDB, run the
+  `index` command, and search within the same owner and document ID.
+- **Ollama connection error:** start `ollama serve` in another terminal and
+  confirm the configured model has been pulled.
 

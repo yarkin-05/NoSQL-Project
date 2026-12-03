@@ -43,7 +43,7 @@ def chunk_pages(pages, tokenizer, size=510, overlap=50):
     chunks = []
     for page_number, text in pages:
         offsets = tokenizer(text, add_special_tokens=False, return_offsets_mapping=True,
-                            truncation=False)['offset_mapping']
+                            truncation=False, verbose=False)['offset_mapping']
         start = 0
         while start < len(offsets):
             end = min(start + size, len(offsets))

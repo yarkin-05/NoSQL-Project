@@ -63,13 +63,15 @@ class Integration(unittest.TestCase):
         self.assertGreater(len(record['ids']),1)
         self.assertTrue(all(len(v)==384 for v in record['embeddings']))
         model = vector.get_model()
+        chunk_size = int(os.getenv('CHUNK_SIZE', '512'))
+        chunk_overlap = int(os.getenv('CHUNK_OVERLAP', '50'))
         self.assertEqual(model.max_seq_length, 512)
         self.assertEqual(self.collection.metadata['embedding_model'], 'BAAI/bge-small-en-v1.5')
-        self.assertEqual(self.collection.metadata['chunk_size'], 512)
-        self.assertEqual(self.collection.metadata['chunk_overlap'], 50)
-        budget = vector.chunk_content_budget(model, 512)
+        self.assertEqual(self.collection.metadata['chunk_size'], chunk_size)
+        self.assertEqual(self.collection.metadata['chunk_overlap'], chunk_overlap)
+        budget = vector.chunk_content_budget(model, chunk_size)
         self.assertTrue(all(0 < m['token_count'] <= budget and m['page_number']==1 for m in record['metadatas']))
-        self.assertTrue(all(len(model.tokenizer.encode(t, add_special_tokens=True)) <= 512 for t in record['documents']))
+        self.assertTrue(all(len(model.tokenizer.encode(t, add_special_tokens=True)) <= chunk_size for t in record['documents']))
         self.assertTrue(all(m['document_id']==self.doc for m in record['metadatas']))
         count = vector.index_document(self.owner,self.doc)
         self.assertEqual(count,len(record['ids']))
@@ -108,7 +110,15 @@ class Integration(unittest.TestCase):
 
     def test_06_replacement_and_removal(self):
         selector = {'user_id':self.owner,'document_id':self.doc}
-        self.db.documents.update_one(selector,{'$set':{'versions':[{'version':2}]}})
+        document = self.db.documents.find_one(selector, {'storage_path': 1})
+        self.assertIsNotNone(document)
+        self.db.documents.update_one(
+            selector,
+            {'$set': {'versions': [{
+                'version': 2,
+                'storage_path': document['storage_path'],
+            }]}},
+        )
         self.assertEqual(vector.retrieve(self.owner,'Retrieval augmented generation'),[])
         vector.index_document(self.owner,self.doc)
         records = self.collection.get(where={'owner_id':self.owner},include=['metadatas'])

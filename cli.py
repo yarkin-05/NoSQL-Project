@@ -36,6 +36,13 @@ def _clear_session_token():
         pass
 
 
+def _discard_session(token):
+    try:
+        revoke_session(token)
+    finally:
+        _clear_session_token()
+
+
 def main():
     parser = argparse.ArgumentParser(description='DocuMind command line')
     commands = parser.add_subparsers(dest='command', required=True)
@@ -82,8 +89,23 @@ def main():
         try:
             _save_session_token(token)
         except OSError:
-            revoke_session(token)
+            _discard_session(token)
             raise
+        try:
+            from services.activity_log import log_activity
+
+            log_activity(user['user_id'], 'LOGIN')
+        except Exception as error:
+            try:
+                _discard_session(token)
+            except Exception as cleanup_error:
+                raise RuntimeError(
+                    'Cassandra LOGIN logging failed and session cleanup also '
+                    'failed; inspect the local session and MongoDB sessions.'
+                ) from cleanup_error
+            raise RuntimeError(
+                'Cassandra LOGIN logging failed; the new session was revoked.'
+            ) from error
         print(f"Logged in as: {user['name']}")
         return 0
 

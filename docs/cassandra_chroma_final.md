@@ -13,7 +13,7 @@ Contribution for the final project. English technical report material; setup com
 | Q5 Store and read chunks | RF-28–30 | document_embeddings | Deterministic IDs, vector and metadata |
 | Q6 Semantic retrieval | RF-31, RF-34 | document_embeddings + MongoDB | Cosine distance, owner/version/document filter, active-record validation |
 | Q7 Contextual answer | RF-32–34 | ChromaDB + Cassandra + MongoDB | Top-5 qualifying hits sent to local LLM, sources returned, elapsed ms and count logged |
-| Q8 Graph recommendation | RF-35 | ChromaDB + Neo4j + MongoDB | Shared document IDs; graph service pending, final owner check |
+| Q8 Graph recommendation | RF-35 | ChromaDB + Neo4j + MongoDB | Shared document IDs; graph candidates are checked against active MongoDB ownership |
 
 Cassandra is appropriate for chronological, write-heavy logs. Partition keys distribute data by user and UTC day; daily bucketing limits time span, not an absolute number of rows. Monitor partition size and use smaller buckets for extreme traffic. UUID clustering columns prevent collisions for simultaneous events (not a chronological tie-break guarantee). RF 1, SimpleStrategy is for a single-node classroom demonstration, not a highly available production deployment. No secondary index or ALLOW FILTERING is needed. The recent table is a deliberate denormalization: a logged batch writes the same event to both tables (additional storage/write cost). Existing historical events are not automatically backfilled; re-run a controlled migration if needed. Audit rows are append-only by design, not editable through the user client; retention policies and permissions are future production work.
 
@@ -84,7 +84,7 @@ python -m services.audit_demo assistant-history aly01
 python -m services.audit_demo ask aly01 'What is in the greenhouse?' --document-id doc003
 ```
 
-Cassandra can take several minutes to start; if cqlsh is not ready, check `docker compose logs cassandra` and retry the command after startup. Chroma is embedded locally; no container needed. PowerShell: `py -3.11 -m venv .venv`, `.\.venv\Scripts\Activate.ps1`, `Copy-Item .env.example .env` only for a new .env. Use the rest of the Python commands unchanged. Demo fixture loader is for a fresh local DB; does not overwrite real documents with shared IDs, does not create Mongo users/Neo4j nodes, and repeated runs append upload logs but do not duplicate chunk IDs. Full integration with the other two engines requires the remaining team modules. Do not submit .env or local database data.
+Cassandra can take several minutes to start; if cqlsh is not ready, check `docker compose logs cassandra` and retry the command after startup. Chroma is embedded locally; no container needed. PowerShell: `py -3.11 -m venv .venv`, `.\.venv\Scripts\Activate.ps1`, `Copy-Item .env.example .env` only for a new .env. Use the rest of the Python commands unchanged. Demo fixture loader is for a fresh local DB; does not overwrite real documents with shared IDs, does not create Mongo users/Neo4j nodes, and repeated runs append upload logs but do not duplicate chunk IDs. Successful CLI logins and document uploads now call the Cassandra audit service; uploads also index vectors in ChromaDB and graph relationships in Neo4j. Open, download, keyword-search, and soft-delete cleanup hooks remain. Do not submit .env or local database data.
 
 ## 3. Acceptance tests and actual evidence
 
@@ -94,7 +94,7 @@ Ten local unit tests passed in the development environment (including 512-token 
 |---|---|---|---|
 | RF-23 | Open a real document, call audit hook | OPEN in daily partition | Unit mock passed; live hook pending |
 | RF-24 | Download a real document, call hook | DOWNLOAD in partition | Unit mock passed; live hook pending |
-| RF-25 | Authenticate successfully, call hook | LOGIN ordered by timestamp | Unit mock passed; live hook pending |
+| RF-25 | Authenticate successfully, call hook | LOGIN ordered by timestamp | CLI logs after session creation; live database verification pending |
 | RF-26 | Execute keyword and semantic queries | Both event types stored | Semantic hook implemented; keyword hook pending; live tests pending |
 | RF-27 | Ask question, inspect assistant-history | Prompt/count/ms saved | Unit mock passed; live pending |
 | RF-28 | Index sample PDF or text | Correct page, max 512 total (510 content), overlap 50 within page | Chunk unit mock passed; real tokenizer/PDF pending |
@@ -104,7 +104,7 @@ Ten local unit tests passed in the development environment (including 512-token 
 | RF-32 | Ask about RAG with Ollama running | Real response with matching citations | Unit mock passed; live LLM/manual review pending |
 | RF-33 | Ask and inspect history | Nonnegative duration and count match output | Unit mock passed; live test pending |
 | RF-34 | Search foreign, deleted or old-version doc | Zero unauthorized passages | Mock tests passed; live test pending |
-| RF-35 | Ask on doc001 and find related doc002 | Only authorized graph recommendations | Adapter implemented; graph stub pending |
+| RF-35 | Ask on doc001 and find related doc002 | Only authorized graph recommendations | Graph service implemented; live database verification pending |
 
 Additional cases: replacement removes stale vectors and soft deletion blocks retrieval even before removal; test unknown question/no context; collect screenshots of Cassandra schema and TRACING, semantic results including distances, real LLM answer with file/page, assistant history, unauthorized retrieval, and version/delete behavior. The rubric requires actual evidence, not invented screenshots.
 
@@ -120,4 +120,4 @@ Course slides: *Wide-Column Database Model* (log use case, Cassandra keys and ar
 
 ## 5. Integration checklist and conclusion
 
-The implementation separates time-oriented audit records from semantic document retrieval. Daily partitions and a materialized recent-event access pattern reduce unnecessary filtering; vectors are indexed once per document version and reused for queries. The final integration still needs authenticated user identity, actual Mongo login/open/download/keyword calls, document indexing and deletion hooks, and Neo4j recommendations. The team should agree on the documented version semantics, synchronize the final diagrams and report, and review all real integration outputs before marking requirements passed. No claims of production readiness, measured relevance, or end-to-end success are made from mocks alone.
+The implementation separates time-oriented audit records from semantic document retrieval. Daily partitions and a materialized recent-event access pattern reduce unnecessary filtering; vectors are indexed once per document version and reused for queries. Successful CLI logins record `LOGIN`; document uploads and replacements synchronize MongoDB metadata with Neo4j and ChromaDB and record Cassandra activity. Remaining integration work includes logging successful open, download, and keyword-search actions, plus retryable vector cleanup after soft deletion. The team should agree on the documented version semantics, synchronize the final diagrams and report, and review all real integration outputs before marking requirements passed. No claims of production readiness, measured relevance, or end-to-end success are made from mocks alone.

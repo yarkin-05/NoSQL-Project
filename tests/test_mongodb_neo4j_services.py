@@ -180,13 +180,25 @@ class MongoServiceTests(unittest.TestCase):
             source = root / 'starter.md'
             source.write_text('A small test note.', encoding='utf-8')
             db = FakeMongoDatabase(self.user)
+            integration_order = []
 
             with (
                 patch('services.documents.require_session',
                       return_value={'user_id': 'aly01'}),
                 patch('services.documents.require_permission'),
                 patch('services.documents.get_mongodb', return_value=db),
-                patch('services.documents._sync_graph') as sync_graph,
+                patch(
+                    'services.documents._sync_graph',
+                    side_effect=lambda *args: integration_order.append('neo4j'),
+                ) as sync_graph,
+                patch(
+                    'services.semantic_search.index_document',
+                    side_effect=lambda *args: integration_order.append('chroma'),
+                ) as index_document,
+                patch(
+                    'services.activity_log.log_activity',
+                    side_effect=lambda *args: integration_order.append('cassandra'),
+                ) as log_activity,
                 patch.object(documents, 'PROJECT_ROOT', root),
                 patch.object(documents, 'UPLOADS_DIR', root / 'data' / 'uploads'),
             ):
@@ -206,8 +218,71 @@ class MongoServiceTests(unittest.TestCase):
             self.assertEqual(stored['file_size_byte'], source.stat().st_size)
             self.assertEqual(stored['versions'][0]['version'], 1)
             self.assertEqual(db.users.user['storage_used_bytes'], source.stat().st_size)
+            self.assertEqual(integration_order, ['neo4j', 'chroma', 'cassandra'])
             sync_graph.assert_called_once_with('aly01', stored)
+            index_document.assert_called_once_with('aly01', 'doc001')
+            log_activity.assert_called_once_with('aly01', 'UPLOAD', 'doc001')
             db.client.close.assert_called_once()
+
+    def test_upload_surfaces_chroma_failure_after_mongodb_commit(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            source = root / 'starter.md'
+            source.write_text('A small test note.', encoding='utf-8')
+            db = FakeMongoDatabase(self.user)
+
+            with (
+                patch('services.documents.require_session',
+                      return_value={'user_id': 'aly01'}),
+                patch('services.documents.require_permission'),
+                patch('services.documents.get_mongodb', return_value=db),
+                patch('services.documents._sync_graph'),
+                patch('services.semantic_search.index_document',
+                      side_effect=RuntimeError('Chroma unavailable')),
+                patch('services.activity_log.log_activity') as log_activity,
+                patch.object(documents, 'PROJECT_ROOT', root),
+                patch.object(documents, 'UPLOADS_DIR', root / 'uploads'),
+            ):
+                with self.assertRaisesRegex(
+                        RuntimeError, 'MongoDB saved document.*ChromaDB'):
+                    documents.upload_document(
+                        'valid-session-token', source, 'Starter note', [],
+                        document_id='doc001'
+                    )
+
+            self.assertEqual(len(db.documents.records), 1)
+            saved_path = root / db.documents.records[0]['storage_path']
+            self.assertTrue(saved_path.is_file())
+            log_activity.assert_not_called()
+
+    def test_upload_surfaces_cassandra_failure_after_indexing(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            source = root / 'starter.md'
+            source.write_text('A small test note.', encoding='utf-8')
+            db = FakeMongoDatabase(self.user)
+
+            with (
+                patch('services.documents.require_session',
+                      return_value={'user_id': 'aly01'}),
+                patch('services.documents.require_permission'),
+                patch('services.documents.get_mongodb', return_value=db),
+                patch('services.documents._sync_graph'),
+                patch('services.semantic_search.index_document') as index_document,
+                patch('services.activity_log.log_activity',
+                      side_effect=RuntimeError('Cassandra unavailable')),
+                patch.object(documents, 'PROJECT_ROOT', root),
+                patch.object(documents, 'UPLOADS_DIR', root / 'uploads'),
+            ):
+                with self.assertRaisesRegex(
+                        RuntimeError, 'MongoDB saved document.*Cassandra'):
+                    documents.upload_document(
+                        'valid-session-token', source, 'Starter note', [],
+                        document_id='doc001'
+                    )
+
+            self.assertEqual(len(db.documents.records), 1)
+            index_document.assert_called_once_with('aly01', 'doc001')
 
     def test_upload_rejects_quota_overflow_without_copying_file(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
@@ -263,6 +338,8 @@ class MongoServiceTests(unittest.TestCase):
                 patch('services.documents.require_permission'),
                 patch('services.documents.get_mongodb', return_value=db),
                 patch('services.documents._sync_graph'),
+                patch('services.semantic_search.index_document') as index_document,
+                patch('services.activity_log.log_activity') as log_activity,
                 patch.object(documents, 'PROJECT_ROOT', root),
                 patch.object(documents, 'UPLOADS_DIR', root / 'uploads'),
             ):
@@ -282,6 +359,11 @@ class MongoServiceTests(unittest.TestCase):
                 db.users.user['storage_used_bytes'], replacement.stat().st_size
             )
             self.assertTrue((root / updated['versions'][0]['storage_path']).is_file())
+            self.assertEqual(index_document.call_count, 2)
+            self.assertEqual(
+                [call.args[1] for call in log_activity.call_args_list],
+                ['UPLOAD', 'UPDATE'],
+            )
 
     def test_soft_delete_retains_metadata_and_releases_active_quota(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
@@ -296,6 +378,8 @@ class MongoServiceTests(unittest.TestCase):
                 patch('services.documents.require_permission'),
                 patch('services.documents.get_mongodb', return_value=db),
                 patch('services.documents._sync_graph'),
+                patch('services.semantic_search.index_document'),
+                patch('services.activity_log.log_activity'),
                 patch('services.graph.remove_document'),
                 patch.object(documents, 'PROJECT_ROOT', root),
                 patch.object(documents, 'UPLOADS_DIR', root / 'uploads'),
@@ -404,6 +488,7 @@ class CLISessionTests(unittest.TestCase):
                     'user_id': 'aly01', 'name': 'Aly',
                 }),
                 patch('cli.create_session', return_value='private-token'),
+                patch('services.activity_log.log_activity') as log_activity,
                 redirect_stdout(output),
             ):
                 result = cli.main()
@@ -412,6 +497,32 @@ class CLISessionTests(unittest.TestCase):
             self.assertEqual(session_file.read_text(encoding='utf-8'),
                              'private-token\n')
             self.assertNotIn('private-token', output.getvalue())
+            log_activity.assert_called_once_with('aly01', 'LOGIN')
+
+    def test_login_revokes_session_if_cassandra_logging_fails(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            session_file = Path(temporary_directory) / '.nosql_session'
+            output = StringIO()
+            with (
+                patch.object(cli, 'SESSION_FILE', session_file),
+                patch('sys.argv', ['cli.py', 'login', '--user-id', 'aly01']),
+                patch('cli.getpass', return_value='correct-password'),
+                patch('cli.authenticate', return_value={
+                    'user_id': 'aly01', 'name': 'Aly',
+                }),
+                patch('cli.create_session', return_value='private-token'),
+                patch('cli.revoke_session') as revoke,
+                patch('services.activity_log.log_activity',
+                      side_effect=OSError('Cassandra unavailable')),
+                redirect_stdout(output),
+            ):
+                with self.assertRaisesRegex(
+                        RuntimeError, 'Cassandra LOGIN logging failed'):
+                    cli.main()
+
+            revoke.assert_called_once_with('private-token')
+            self.assertFalse(session_file.exists())
+            self.assertNotIn('Logged in as:', output.getvalue())
 
     def test_logout_revokes_and_removes_local_token(self):
         with tempfile.TemporaryDirectory() as temporary_directory:

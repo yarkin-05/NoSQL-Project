@@ -110,6 +110,30 @@ def _sync_graph(user_id, document):
     index_document(user_id, document['document_id'], document['tags'])
 
 
+def _sync_document_integrations(user_id, document, activity):
+    """Synchronize a committed document before reporting its write as complete."""
+    from services.activity_log import log_activity
+    from services.semantic_search import index_document
+
+    document_id = document['document_id']
+    integrations = (
+        ('Neo4j graph indexing', lambda: _sync_graph(user_id, document)),
+        ('ChromaDB vector indexing',
+         lambda: index_document(user_id, document_id)),
+        (f'Cassandra {activity} logging',
+         lambda: log_activity(user_id, activity, document_id)),
+    )
+    for name, synchronize in integrations:
+        try:
+            synchronize()
+        except Exception as error:
+            raise RuntimeError(
+                f"MongoDB saved document '{document_id}', but {name} failed. "
+                "The write is only partially synchronized; do not repeat it "
+                "with the same document ID."
+            ) from error
+
+
 def _document_filter(user_id, category=None, tag=None, mime_type=None,
                      include_deleted=False):
     """Build owner-scoped filters shared by document listing and search."""
@@ -188,9 +212,7 @@ def upload_document(session_token, file_path, title, tags, document_id=None,
     finally:
         db.client.close()
 
-    # MongoDB remains authoritative; propagate graph errors rather than claiming
-    # that the cross-database upload completed successfully.
-    _sync_graph(user_id, document)
+    _sync_document_integrations(user_id, document, 'UPLOAD')
     return document
 
 
@@ -369,7 +391,7 @@ def replace_document(user_id, document_id, file_path, title=None,
     finally:
         db.client.close()
 
-    _sync_graph(user_id, updated)
+    _sync_document_integrations(user_id, updated, 'UPDATE')
     return _public_document(updated)
 
 

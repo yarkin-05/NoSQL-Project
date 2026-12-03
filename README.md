@@ -215,8 +215,13 @@ rechaza hasta que el usuario inicie sesión de nuevo.
 historial de versiones y borrado lógico. `services.analytics` calcula
 almacenamiento activo por usuario y tipo, etiquetas populares y porcentaje de
 cuota. `services.graph` ofrece recomendaciones Jaccard, recorrido de dos saltos
-y búsqueda del creador. La indexación vectorial y el registro en Cassandra se
-integran desde sus respectivos servicios cuando esos módulos estén listos.
+y búsqueda del creador. El inicio de sesión exitoso registra `LOGIN` en
+Cassandra. Las cargas y reemplazos sincronizan Neo4j y ChromaDB y registran
+`UPLOAD` o `UPDATE` en Cassandra después de guardar los metadatos en MongoDB.
+Las búsquedas semánticas y consultas del asistente también generan sus eventos
+y métricas de Cassandra. Si una sincronización falla después del guardado en
+MongoDB, el error indica que la operación quedó parcial; no repitas la carga
+con el mismo identificador.
 
 ### 2.3 Aggregation Pipelines
 
