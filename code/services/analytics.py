@@ -1,5 +1,5 @@
-from databases.mongodb import get_mongodb
-from services.users import require_permission
+from DocuMind.code.databases.mongodb import get_mongodb
+from DocuMind.code.services.users import require_permission
 
 
 def storage_by_user(actor_user_id):

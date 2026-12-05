@@ -6,6 +6,7 @@
 - **Integrantes:** Jacqueline Cruz Solís y Alia Mishell García Pérez
 - **Entrega:** Project Intermediate Revision — 1 de noviembre de 2026
 
+Prerequisites
 ---
 
 ## 1. Resumen Ejecutivo y Confirmación de Requerimientos Funcionales

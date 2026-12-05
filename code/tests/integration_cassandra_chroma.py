@@ -7,10 +7,11 @@ from uuid import uuid4
 from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from services import activity_log as log, semantic_search as vector, assistant
-from databases.cassandra import get_cassandra, init_cassandra
-from databases.mongodb import get_mongodb
-from databases.chromadb_client import get_chromadb, init_chromadb
+from DocuMind.code.services import activity_log as log, assistant
+from DocuMind.code.services import semantic_search as vector
+from DocuMind.code.databases.cassandra import get_cassandra, init_cassandra
+from DocuMind.code.databases.mongodb import get_mongodb
+from DocuMind.code.databases.chromadb_client import get_chromadb, init_chromadb
 
 
 class Integration(unittest.TestCase):

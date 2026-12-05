@@ -2,7 +2,8 @@ import unittest
 from unittest.mock import patch, Mock
 from types import SimpleNamespace
 import re
-from services import semantic_search as s, activity_log as log, assistant as a
+from DocuMind.code.services import activity_log as log, assistant as a
+from DocuMind.code.services import semantic_search as s
 
 
 class WordTokenizer:
@@ -38,7 +39,7 @@ class LocalTests(unittest.TestCase):
             s.chunk_content_budget(model, 513)
 
     def test_collection_rejects_previous_embedding_model(self):
-        from databases.chromadb_client import init_chromadb
+        from DocuMind.code.databases.chromadb_client import init_chromadb
         client = Mock()
         client.list_collections.return_value = ['document_embeddings']
         client.get_collection.return_value.metadata = {'embedding_model': 'all-MiniLM-L6-v2'}

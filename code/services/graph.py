@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
-from databases.mongodb import get_mongodb
-from databases.neo4j import get_neo4j
+from DocuMind.code.databases.mongodb import get_mongodb
+from DocuMind.code.databases.neo4j import get_neo4j
 
 
 def _read_mongo_document(user_id, document_id, include_deleted=False):

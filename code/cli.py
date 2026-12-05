@@ -3,8 +3,8 @@ import os
 from getpass import getpass
 from pathlib import Path
 
-from services.documents import upload_document
-from services.users import (
+from DocuMind.code.services.documents import upload_document
+from DocuMind.code.services.users import (
     authenticate,
     create_session,
     get_session_user,
@@ -92,7 +92,7 @@ def main():
             _discard_session(token)
             raise
         try:
-            from services.activity_log import log_activity
+            from DocuMind.code.services.activity_log import log_activity
 
             log_activity(user['user_id'], 'LOGIN')
         except Exception as error:

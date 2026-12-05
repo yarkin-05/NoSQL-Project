@@ -1,5 +1,5 @@
 import os
-from neo4j import GraphDatabase
+from DocuMind.code.databases.neo4j import GraphDatabase
 from dotenv import load_dotenv
 
 load_dotenv()

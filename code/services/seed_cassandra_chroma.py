@@ -2,9 +2,9 @@
 from datetime import datetime, timezone
 from pathlib import Path
 import mimetypes
-from databases.mongodb import get_mongodb
-from services.semantic_search import index_document
-from services.activity_log import log_activity
+from DocuMind.code.databases.mongodb import get_mongodb
+from DocuMind.code.services.semantic_search import index_document
+from DocuMind.code.services.activity_log import log_activity
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = [('aly01', 'doc001', 'nosql-fundamentals.md', ['nosql', 'databases', 'rag']),

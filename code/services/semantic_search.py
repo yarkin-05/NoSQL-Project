@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from hashlib import sha256
 from math import isfinite
-from databases.chromadb_client import get_chromadb, init_chromadb, embedding_model_name
+from DocuMind.code.databases.chromadb_client import get_chromadb, init_chromadb, embedding_model_name
 
 
 def extract_pages(file_path):
@@ -71,7 +71,7 @@ def _identity(user_id, document_id=None):
 
 def _active_documents(user_id, document_id=None):
     _identity(user_id, document_id)
-    from databases.mongodb import get_mongodb
+    from DocuMind.code.databases.mongodb import get_mongodb
     db = get_mongodb()
     try:
         selector = {'user_id': user_id, 'is_deleted': False}
@@ -180,7 +180,7 @@ def retrieve(user_id, query, limit=5, document_id=None, max_distance=None):
 
 
 def semantic_search(user_id, query, limit=5, document_id=None):
-    from services.activity_log import log_activity
+    from DocuMind.code.services.activity_log import log_activity
     hits = retrieve(user_id, query, limit, document_id)
     log_activity(user_id, 'SEMANTIC_SEARCH', document_id, f'{len(hits)} chunks returned')
     return hits

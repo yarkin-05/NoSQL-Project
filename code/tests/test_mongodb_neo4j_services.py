@@ -8,10 +8,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+from DocuMind.code.services import analytics, documents, users
 from pymongo.errors import DuplicateKeyError
 
-import cli
-from services import analytics, documents, graph, users
+import DocuMind.code.cli as cli
+from DocuMind.code.services import graph
 
 
 class FakeMongoCollection:

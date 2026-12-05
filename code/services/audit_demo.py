@@ -3,6 +3,8 @@ import argparse
 import json
 from datetime import datetime, timezone
 
+from DocuMind.code.services import activity_log as log
+
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
@@ -23,8 +25,8 @@ def main():
             cmd.add_argument('document_id')
     a = p.parse_args()
     if a.command == 'init':
-        from databases.cassandra import get_cassandra, init_cassandra
-        from databases.chromadb_client import get_chromadb, init_chromadb
+        from DocuMind.code.databases.cassandra import get_cassandra, init_cassandra
+        from DocuMind.code.databases.chromadb_client import get_chromadb, init_chromadb
         session = get_cassandra()
         try:
             init_cassandra(session)
@@ -33,11 +35,11 @@ def main():
         print(init_chromadb(get_chromadb()).name)
         return
     if a.command == 'seed-demo':
-        from services.seed_cassandra_chroma import seed_demo
+        from DocuMind.code.services.seed_cassandra_chroma import seed_demo
         seed_demo(); return
     if a.command == 'reindex-all':
-        from databases.mongodb import get_mongodb
-        from services.semantic_search import index_document
+        from DocuMind.code.databases.mongodb import get_mongodb
+        from DocuMind.code.services.semantic_search import index_document
         db = get_mongodb()
         try:
             documents = list(db.documents.find({'is_deleted': False}, {'user_id': 1, 'document_id': 1}))
@@ -53,8 +55,8 @@ def main():
         if any('error' in row for row in results):
             raise SystemExit(1)
         return
-    from services import activity_log as log, semantic_search as vector
-    from services.assistant import ask_assistant
+    from DocuMind.code.services import semantic_search as vector
+    from DocuMind.code.services.assistant import ask_assistant
     if a.command == 'activity': result = log.get_activity(a.user_id, a.date)
     elif a.command == 'recent': result = log.get_recent_document_activity(a.user_id, a.date)
     elif a.command == 'assistant-history': result = log.get_assistant_history(a.user_id, a.date)

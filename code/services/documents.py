@@ -8,8 +8,8 @@ from uuid import uuid4
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
-from databases.mongodb import get_mongodb
-from services.users import require_permission, require_session
+from DocuMind.code.databases.mongodb import get_mongodb
+from DocuMind.code.services.users import require_permission, require_session
 
 
 # Keep uploaded files inside the project, not at a caller-provided destination.
@@ -105,15 +105,15 @@ def _change_storage_used(db, user_id, byte_delta, enforce_quota=False):
 
 def _sync_graph(user_id, document):
     """Mirror an active MongoDB document and its tags into Neo4j."""
-    from services.graph import index_document
+    from DocuMind.code.services.graph import index_document
 
     index_document(user_id, document['document_id'], document['tags'])
 
 
 def _sync_document_integrations(user_id, document, activity):
     """Synchronize a committed document before reporting its write as complete."""
-    from services.activity_log import log_activity
-    from services.semantic_search import index_document
+    from DocuMind.code.services.activity_log import log_activity
+    from DocuMind.code.services.semantic_search import index_document
 
     document_id = document['document_id']
     integrations = (
@@ -419,7 +419,7 @@ def delete_document(user_id, document_id):
         db.client.close()
 
     # Retain MongoDB metadata and local versions; only remove the graph projection.
-    from services.graph import remove_document
+    from DocuMind.code.services.graph import remove_document
 
     remove_document(user_id, document_id)
     return _public_document(deleted)

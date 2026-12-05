@@ -7,7 +7,7 @@
 
 from datetime import datetime, timezone, date, timedelta
 from uuid import uuid4
-from databases.cassandra import get_cassandra
+from DocuMind.code.databases.cassandra import get_cassandra
 
 # Valid user events in the app.     
 EVENTS = {'LOGIN', 'UPLOAD', 'OPEN', 'DOWNLOAD', 'UPDATE', 'DELETE',

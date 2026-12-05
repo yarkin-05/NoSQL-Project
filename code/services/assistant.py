@@ -4,7 +4,7 @@ import json
 import os
 from urllib.request import Request, urlopen
 from time import perf_counter
-from services.semantic_search import retrieve, _active_documents
+from DocuMind.code.services.semantic_search import retrieve, _active_documents
 
 NO_CONTEXT = 'No hay información suficientemente relevante en tus documentos autorizados.'
 
@@ -29,7 +29,7 @@ def generate_answer(question, hits):
 
 def _recommend(user_id, hits):
     # Team-owned graph implementation; only return active same-owner documents.
-    from services.graph import get_related_documents
+    from DocuMind.code.services.graph import get_related_documents
     allowed = {d['document_id']: d for d in _active_documents(user_id)}
     seen = {h['document_id'] for h in hits}
     output = []
@@ -43,7 +43,7 @@ def _recommend(user_id, hits):
 
 
 def ask_assistant(user_id, question, document_id=None):
-    from services.activity_log import log_activity, log_assistant_query
+    from DocuMind.code.services.activity_log import log_activity, log_assistant_query
     if not isinstance(question, str) or not question.strip():
         raise ValueError('Question required')
     start = perf_counter()

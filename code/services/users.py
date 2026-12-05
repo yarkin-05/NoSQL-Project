@@ -8,7 +8,7 @@ import bcrypt
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
-from databases.mongodb import get_mongodb
+from DocuMind.code.databases.mongodb import get_mongodb
 
 
 # These are the roles and actions enforced by the application services.
